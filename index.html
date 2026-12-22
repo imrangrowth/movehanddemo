@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>MOVE in your hand</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #07110c; color: #f4fff8; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  #video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); filter: brightness(.72) saturate(.9); background: radial-gradient(circle at 50% 35%, #17402c 0, #07110c 62%); }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .top { position: fixed; top: max(18px, env(safe-area-inset-top)); left: 20px; right: 20px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 3; }
+  .brand { font-size: 28px; line-height: 1; font-weight: 900; letter-spacing: .14em; }
+  .brand span { color: #22e58a; }
+  .tag { margin-top: 7px; font-size: 13px; color: rgba(244,255,248,.78); letter-spacing: .02em; }
+  .status { padding: 9px 12px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(4,18,11,.55); backdrop-filter: blur(14px); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .panel { position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); z-index: 4; text-align: center; padding: 18px; border: 1px solid rgba(255,255,255,.16); border-radius: 26px; background: rgba(4,18,11,.62); backdrop-filter: blur(18px); box-shadow: 0 24px 70px rgba(0,0,0,.35); }
+  .step { color: #22e58a; font-size: 12px; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; }
+  h1 { margin: 7px 0 6px; font-size: clamp(28px, 6vw, 44px); line-height: 1.02; letter-spacing: -.035em; }
+  p { margin: 0 auto; max-width: 430px; color: rgba(244,255,248,.78); font-size: 15px; line-height: 1.45; }
+  .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+  button { appearance: none; border: 0; cursor: pointer; border-radius: 999px; padding: 13px 18px; font: inherit; font-weight: 850; }
+  .primary { background: #22e58a; color: #04150b; }
+  .ghost { background: rgba(255,255,255,.1); color: #f4fff8; border: 1px solid rgba(255,255,255,.16); }
+  button:active { transform: scale(.97); }
+  .dots { display: flex; gap: 7px; justify-content: center; margin-top: 15px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.25); transition: .25s ease; }
+  .dot.on { width: 26px; border-radius: 99px; background: #22e58a; }
+  .hint { position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 8px 12px; border-radius: 999px; background: rgba(4,18,11,.48); color: rgba(244,255,248,.82); font-size: 12px; font-weight: 700; pointer-events: none; white-space: nowrap; }
+  @media (max-width: 560px) { .status { display: none; } .hint { top: 84px; } .panel { padding: 16px; } .actions { flex-wrap: nowrap; gap: 8px; } button { padding: 12px 13px; font-size: 14px; white-space: nowrap; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.166.1/build/three.module.js" } }
+</script>
+</head>
+<body>
+<video id="video" playsinline muted></video>
+<canvas id="scene"></canvas>
+<div class="top">
+  <div><div class="brand">MOVE<span>.</span></div><div class="tag">Abuja, in your hand.</div></div>
+  <div class="status" id="status">Camera off</div>
+</div>
+<div class="hint" id="hint">Start the camera, then pinch.</div>
+<main class="panel">
+  <div class="step" id="step">Step one</div>
+  <h1 id="title">Pinch to open Abuja.</h1>
+  <p id="copy">Hold your hand up and pinch your thumb and index finger together.</p>
+  <div class="actions">
+    <button class="primary" id="start">Start camera</button>
+    <button class="ghost" id="next">Next scene</button>
+    <button class="ghost" id="reset">Reset</button>
+  </div>
+  <div class="dots"><span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import { FilesetResolver, HandLandmarker } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+
+const video = document.querySelector('#video');
+const canvas = document.querySelector('#scene');
+const statusEl = document.querySelector('#status');
+const hintEl = document.querySelector('#hint');
+const stepEl = document.querySelector('#step');
+const titleEl = document.querySelector('#title');
+const copyEl = document.querySelector('#copy');
+const dots = [...document.querySelectorAll('.dot')];
+const params = new URLSearchParams(location.search);
+const demoScene = Number(params.get('demo'));
+
+const copy = [
+  ['Step one', 'Pinch to open Abuja.', 'Hold your hand up and pinch your thumb and index finger together.'],
+  ['Wuse 2', 'Your pickup is ready.', 'Make a fist and the route to Jabi Lake Mall will draw itself.'],
+  ['On the way', 'The car is moving.', 'Make a fist again to switch to a delivery.'],
+  ['Driver found', 'Ride or delivery. One place.', 'Open your palm and hold it to start again.']
+];
+
+let sceneIndex = Number.isInteger(demoScene) && demoScene >= 0 && demoScene <= 3 ? demoScene : 0;
+let targetScale = sceneIndex === 0 ? 0.001 : 1;
+let routeProgress = sceneIndex >= 2 ? 1 : 0;
+let handTarget = new THREE.Vector3(0, 0.25, 0);
+let handSeenAt = 0;
+let lastGesture = '';
+let gestureSince = 0;
+let cooldownUntil = 0;
+
+const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+camera.position.set(0, 2.7, 7.4);
+camera.lookAt(0, 0, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x123524, 2.4));
+const sun = new THREE.DirectionalLight(0xffffff, 3.2);
+sun.position.set(3, 6, 4);
+scene.add(sun);
+
+const green = new THREE.MeshStandardMaterial({ color: 0x18d978, roughness: .35, metalness: .05 });
+const dark = new THREE.MeshStandardMaterial({ color: 0x10251a, roughness: .65 });
+const cream = new THREE.MeshStandardMaterial({ color: 0xf2ead8, roughness: .8 });
+const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .45 });
+const amber = new THREE.MeshStandardMaterial({ color: 0xffb43a, roughness: .5 });
+const glass = new THREE.MeshStandardMaterial({ color: 0x9be7ff, roughness: .15, metalness: .1, transparent: true, opacity: .82 });
+
+const world = new THREE.Group();
+world.position.set(0, 0.15, 0);
+world.scale.setScalar(targetScale);
+scene.add(world);
+
+function box(w, h, d, mat, x=0, y=0, z=0) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  return mesh;
+}
+function cylinder(r1, r2, h, mat, x=0, y=0, z=0, seg=24) {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat);
+  mesh.position.set(x, y, z);
+  return mesh;
+}
+function label(text, sub='') {
+  const c = document.createElement('canvas'); c.width = 640; c.height = sub ? 190 : 140;
+  const x = c.getContext('2d');
+  x.fillStyle = 'rgba(4,24,14,.92)';
+  x.beginPath(); x.roundRect(8, 8, 624, c.height - 16, 42); x.fill();
+  x.strokeStyle = 'rgba(34,229,138,.75)'; x.lineWidth = 4; x.stroke();
+  x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.font = '800 54px Inter, Arial';
+  x.fillText(text, 320, sub ? 78 : 88);
+  if (sub) { x.fillStyle = 'rgba(255,255,255,.72)'; x.font = '600 34px Inter, Arial'; x.fillText(sub, 320, 132); }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sprite.scale.set(1.65, sub ? .49 : .36, 1);
+  return sprite;
+}
+function pin(x, z, text) {
+  const g = new THREE.Group();
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.17, 28, 20), green); head.position.y = .48;
+  const point = new THREE.Mesh(new THREE.ConeGeometry(.13, .38, 28), green); point.rotation.x = Math.PI; point.position.y = .18;
+  const hole = new THREE.Mesh(new THREE.SphereGeometry(.065, 20, 14), white); hole.position.set(0, .5, .13);
+  const tag = label(text); tag.position.y = .92; tag.scale.multiplyScalar(.72);
+  g.add(head, point, hole, tag); g.position.set(x, .3, z);
+  return g;
+}
+
+// City block
+const city = new THREE.Group(); world.add(city);
+const base = box(3.5, .22, 2.35, cream, 0, -.12, 0); city.add(base);
+const roadMat = new THREE.MeshStandardMaterial({ color: 0x24352c, roughness: .9 });
+city.add(box(3.52, .035, .34, roadMat, 0, .015, .28));
+city.add(box(.34, .035, 2.37, roadMat, -.55, .02, 0));
+city.add(box(3.52, .035, .22, roadMat, 0, .018, -.72));
+for (let i = 0; i < 11; i++) city.add(box(.18, .012, .035, white, -1.55 + i * .31, .045, .28));
+const buildings = [[-1.35,-.78,.5,.62],[-.95,-.82,.4,.45],[.05,-.85,.58,.78],[.82,-.8,.46,.55],[1.35,-.76,.54,.68],[-1.42,.82,.5,.34],[.18,.86,.62,.3],[1.38,.84,.54,.38]];
+buildings.forEach(([x,z,w,h], i) => {
+  const mat = new THREE.MeshStandardMaterial({ color: [0xe8ddc8,0xd7e8dc,0xf4f0e6,0xcfe3d5][i % 4], roughness: .82 });
+  city.add(box(w, h, .48, mat, x, h/2, z));
+  city.add(box(w*.72, .035, .5, green, x, h + .02, z));
+});
+city.add(pin(-1.25, .28, 'Wuse 2'));
+const jabiPin = pin(1.28, -.72, 'Jabi Lake Mall'); jabiPin.visible = false; city.add(jabiPin);
+
+// Route
+const routePoints = [new THREE.Vector3(-1.25,.18,.28), new THREE.Vector3(-.55,.18,.28), new THREE.Vector3(-.55,.18,-.72), new THREE.Vector3(.45,.18,-.72), new THREE.Vector3(1.28,.18,-.72)];
+const curve = new THREE.CatmullRomCurve3(routePoints, false, 'catmullrom', .08);
+const routeGeo = new THREE.TubeGeometry(curve, 90, .05, 10, false);
+const route = new THREE.Mesh(routeGeo, new THREE.MeshBasicMaterial({ color: 0x22e58a }));
+route.visible = false; world.add(route);
+const routeIndexCount = routeGeo.index.count;
+
+// Car
+const car = new THREE.Group();
+car.add(box(.62,.2,.34, green, 0,.18,0));
+car.add(box(.34,.2,.3, glass, -.02,.36,0));
+[[-.2,-.19],[.2,-.19],[-.2,.19],[.2,.19]].forEach(([x,z]) => {
+  const wheel = cylinder(.085,.085,.055,dark,x,.08,z,20); wheel.rotation.x = Math.PI/2; car.add(wheel);
+});
+car.scale.setScalar(1.25); car.visible = false; world.add(car);
+
+// Delivery scene
+const delivery = new THREE.Group(); delivery.visible = false; world.add(delivery);
+const parcel = box(.62,.62,.62, amber, -.72,.48,.15); parcel.rotation.y = .35; delivery.add(parcel);
+delivery.add(box(.64,.08,.16, cream, -.72,.48,.15));
+const bike = new THREE.Group(); bike.position.set(.62,.05,.1); bike.rotation.y = -.25;
+[-.38,.38].forEach(x => {
+  const wheel = new THREE.Mesh(new THREE.TorusGeometry(.24,.045,12,28), dark); wheel.position.set(x,.25,0); bike.add(wheel);
+});
+const frame = cylinder(.035,.035,.78,green,0,.42,0); frame.rotation.z = Math.PI/2.25; bike.add(frame);
+bike.add(box(.52,.12,.28, green, .05,.58,0));
+const riderBody = cylinder(.13,.17,.52, dark, -.02,.92,0); riderBody.rotation.z = -.28; bike.add(riderBody);
+const helmet = new THREE.Mesh(new THREE.SphereGeometry(.19,24,18), green); helmet.position.set(.13,1.28,0); bike.add(helmet);
+bike.add(box(.34,.34,.34, amber, -.48,.72,0));
+delivery.add(bike);
+const found = label('Driver found', 'MOVE Bike is close'); found.position.set(0,1.42,0); delivery.add(found);
+
+function setScene(next) {
+  sceneIndex = Math.max(0, Math.min(3, next));
+  targetScale = sceneIndex === 0 ? 0.001 : 1;
+  jabiPin.visible = sceneIndex >= 2;
+  route.visible = sceneIndex === 2;
+  car.visible = sceneIndex === 2;
+  delivery.visible = sceneIndex === 3;
+  city.visible = sceneIndex < 3;
+  if (sceneIndex === 2) routeProgress = params.has('demo') ? .68 : 0;
+  if (sceneIndex < 2) routeProgress = 0;
+  const [step, title, text] = copy[sceneIndex];
+  stepEl.textContent = step; titleEl.textContent = title; copyEl.textContent = text;
+  hintEl.textContent = ['Pinch to open Abuja.', 'Make a fist for the route.', 'Make a fist for delivery.', 'Open palm to reset.'][sceneIndex];
+  dots.forEach((d,i) => d.classList.toggle('on', i === sceneIndex));
+}
+setScene(sceneIndex);
+
+function nextScene() { setScene(sceneIndex >= 3 ? 0 : sceneIndex + 1); }
+document.querySelector('#next').addEventListener('click', nextScene);
+document.querySelector('#reset').addEventListener('click', () => setScene(0));
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); nextScene(); } if (e.key.toLowerCase() === 'r') setScene(0); });
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.position.z = camera.aspect < .75 ? 12.6 : 7.4;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y, (a.z||0)-(b.z||0));
+function readGesture(points) {
+  const scale = Math.max(dist(points[0], points[9]), .001);
+  const pinch = dist(points[4], points[8]) / scale;
+  const tips = [8,12,16,20], pips = [6,10,14,18];
+  const extended = tips.filter((tip,i) => dist(points[tip], points[0]) > dist(points[pips[i]], points[0]) * 1.12).length;
+  if (pinch < .38 && extended >= 1) return 'pinch';
+  if (extended <= 1 && pinch >= .38) return 'fist';
+  if (extended >= 4 && pinch > .75) return 'palm';
+  return '';
+}
+function actOnGesture(gesture, now) {
+  if (!gesture || now < cooldownUntil) { if (!gesture) lastGesture = ''; return; }
+  if (gesture !== lastGesture) { lastGesture = gesture; gestureSince = now; return; }
+  const hold = gesture === 'palm' ? 750 : 240;
+  if (now - gestureSince < hold) return;
+  let acted = false;
+  if (gesture === 'pinch' && sceneIndex === 0) { setScene(1); acted = true; }
+  if (gesture === 'fist' && sceneIndex === 1) { setScene(2); acted = true; }
+  else if (gesture === 'fist' && sceneIndex === 2) { setScene(3); acted = true; }
+  if (gesture === 'palm' && sceneIndex === 3) { setScene(0); acted = true; }
+  if (acted) { cooldownUntil = now + 1100; lastGesture = ''; statusEl.textContent = gesture + ' seen'; }
+}
+
+let landmarker = null;
+let cameraOn = false;
+async function startCamera() {
+  const btn = document.querySelector('#start');
+  btn.disabled = true; btn.textContent = 'Starting';
+  statusEl.textContent = 'Loading tracking';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    video.srcObject = stream;
+    await video.play();
+    const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const options = delegate => ({ baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate }, runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: .55, minHandPresenceConfidence: .55, minTrackingConfidence: .55 });
+    try { landmarker = await HandLandmarker.createFromOptions(vision, options('GPU')); }
+    catch { landmarker = await HandLandmarker.createFromOptions(vision, options('CPU')); }
+    cameraOn = true;
+    btn.textContent = 'Camera on';
+    statusEl.textContent = 'Show your hand';
+  } catch (error) {
+    console.error(error);
+    btn.disabled = false; btn.textContent = 'Try camera again';
+    statusEl.textContent = 'Camera blocked';
+    hintEl.textContent = 'Camera needs HTTPS or localhost. Buttons still work.';
+  }
+}
+document.querySelector('#start').addEventListener('click', startCamera);
+if (params.has('demo')) { statusEl.textContent = 'Demo mode'; hintEl.textContent = 'Demo mode. Buttons still work.'; }
+
+let lastVideoTime = -1;
+function track(now) {
+  if (!cameraOn || !landmarker || video.readyState < 2 || video.currentTime === lastVideoTime) return;
+  lastVideoTime = video.currentTime;
+  const result = landmarker.detectForVideo(video, now);
+  const points = result.landmarks?.[0];
+  if (!points) { statusEl.textContent = 'Show your hand'; lastGesture = ''; return; }
+  handSeenAt = now;
+  const tip = points[8];
+  handTarget.set((0.5 - tip.x) * 3.4, (0.58 - tip.y) * 2.5 + .25, 0);
+  const gesture = readGesture(points);
+  statusEl.textContent = gesture ? gesture + ' held' : 'Hand tracked';
+  actOnGesture(gesture, now);
+}
+
+const clock = new THREE.Clock();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  track(now);
+  const idle = now - handSeenAt > 1600;
+  const desired = idle ? new THREE.Vector3(0, .22 + Math.sin(t * 1.4) * .05, 0) : handTarget;
+  world.position.lerp(desired, .075);
+  const s = THREE.MathUtils.lerp(world.scale.x, targetScale, .09);
+  world.scale.setScalar(Math.max(.001, s));
+  world.rotation.y = THREE.MathUtils.lerp(world.rotation.y, idle ? Math.sin(t * .45) * .12 : handTarget.x * .1, .05);
+  world.rotation.x = -.08;
+  if (sceneIndex === 2) {
+    routeProgress = Math.min(1, routeProgress + .014);
+    routeGeo.setDrawRange(0, Math.floor(routeIndexCount * routeProgress));
+    const p = curve.getPointAt(Math.max(.001, routeProgress));
+    const ahead = curve.getPointAt(Math.min(1, routeProgress + .02));
+    car.position.copy(p); car.position.y += .02;
+    car.rotation.set(0, -Math.atan2(ahead.z - p.z, ahead.x - p.x), 0);
+  }
+  if (sceneIndex === 3) {
+    bike.position.y = .05 + Math.sin(t * 3) * .025;
+    parcel.rotation.y = .35 + Math.sin(t * 1.6) * .08;
+  }
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
