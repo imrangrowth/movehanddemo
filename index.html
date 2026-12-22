@@ -52,7 +52,7 @@
     <button class="ghost" id="next">Next scene</button>
     <button class="ghost" id="reset">Reset</button>
   </div>
-  <div class="dots"><span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  <div class="dots"><span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
 </main>
 <script type="module">
 import * as THREE from 'three';
@@ -73,12 +73,13 @@ const demoScene = Number(params.get('demo'));
 
 const copy = [
   ['Step one', 'Pinch to open Abuja.', 'Hold your hand up and pinch your thumb and index finger together.'],
-  ['Wuse 2', 'Your pickup is ready.', 'Make a fist and the route to Jabi Lake Mall will draw itself.'],
-  ['On the way', 'The car is moving.', 'Make a fist again to switch to a delivery.'],
-  ['Driver found', 'Ride or delivery. One place.', 'Open your palm and hold it to start again.']
+  ['Wuse 2', 'Your pickup is ready.', 'Keep pinching with one hand. Close the other hand into a fist and the car appears.'],
+  ['On the way', 'The car is moving.', 'Open your other hand and the car disappears. Fist again for the bike.'],
+  ['Driver found', 'Ride or delivery. One place.', 'Open your other hand and the character disappears. Fist again for the next one.'],
+  ['MOVE XL', 'Bigger loads. Same MOVE.', 'Open your other hand to hide it. Fist again to bring the car back.']
 ];
 
-let sceneIndex = Number.isInteger(demoScene) && demoScene >= 0 && demoScene <= 3 ? demoScene : 0;
+let sceneIndex = Number.isInteger(demoScene) && demoScene >= 0 && demoScene <= 4 ? demoScene : 0;
 let targetScale = sceneIndex === 0 ? 0.001 : 1;
 let routeProgress = sceneIndex >= 2 ? 1 : 0;
 let handTarget = new THREE.Vector3(0, 0.25, 0);
@@ -199,24 +200,70 @@ bike.add(box(.34,.34,.34, amber, -.48,.72,0));
 delivery.add(bike);
 const found = label('Driver found', 'MOVE Bike is close'); found.position.set(0,1.42,0); delivery.add(found);
 
+// XL van character
+const van = new THREE.Group(); van.visible = false; van.position.set(0,.02,.28); world.add(van);
+van.add(box(1.7,.72,.72, white, -.12,.55,0));
+van.add(box(.55,.5,.7, green, .92,.44,0));
+van.add(box(.4,.3,.62, glass, 1.02,.58,0));
+van.add(box(1.72,.14,.74, green, -.12,.98,0));
+[[-.72,-.38],[.78,-.38],[-.72,.38],[.78,.38]].forEach(([x,z]) => {
+  const wheel = cylinder(.17,.17,.09,dark,x,.17,z,22); wheel.rotation.x = Math.PI/2; van.add(wheel);
+});
+const vanTag = label('MOVE XL', 'For bigger loads'); vanTag.position.set(0,1.55,0); van.add(vanTag);
+
+// Dotted tracking box around the 3D character
+const trackBox = new THREE.Group(); world.add(trackBox);
+const boxMat = new THREE.LineDashedMaterial({ color: 0x22e58a, dashSize: .09, gapSize: .07, transparent: true, opacity: .95 });
+const cornerMat = new THREE.MeshBasicMaterial({ color: 0x22e58a });
+function buildTrackBox(w, h, d, cy) {
+  trackBox.clear();
+  const x = w/2, y0 = cy - h/2, y1 = cy + h/2, z = d/2;
+  const corners = [[-x,y0,-z],[x,y0,-z],[x,y1,-z],[-x,y1,-z],[-x,y0,z],[x,y0,z],[x,y1,z],[-x,y1,z]];
+  const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+  const pts = [];
+  edges.forEach(([a,b]) => { pts.push(new THREE.Vector3(...corners[a]), new THREE.Vector3(...corners[b])); });
+  const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), boxMat);
+  lines.computeLineDistances();
+  trackBox.add(lines);
+  corners.forEach(c => {
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(.045, 12, 10), cornerMat);
+    dot.position.set(...c); trackBox.add(dot);
+  });
+  // Dots along the front edges too, so it reads as a dot box from the camera
+  const front = [[-x,y0,z],[x,y0,z],[x,y1,z],[-x,y1,z]];
+  for (let e = 0; e < 4; e++) {
+    const a = front[e], b = front[(e+1)%4];
+    const n = Math.max(3, Math.round(Math.hypot(b[0]-a[0], b[1]-a[1]) / .22));
+    for (let i = 1; i < n; i++) {
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(.028, 10, 8), cornerMat);
+      dot.position.set(a[0] + (b[0]-a[0]) * i/n, a[1] + (b[1]-a[1]) * i/n, z);
+      trackBox.add(dot);
+    }
+  }
+}
+const BOX_SIZES = [null, [3.9,1.9,2.7,.55], [3.9,1.9,2.7,.55], [2.7,2.3,1.4,.75], [3.1,2.3,1.6,.7]];
 function setScene(next) {
-  sceneIndex = Math.max(0, Math.min(3, next));
+  sceneIndex = Math.max(0, Math.min(4, next));
   targetScale = sceneIndex === 0 ? 0.001 : 1;
   jabiPin.visible = sceneIndex >= 2;
   route.visible = sceneIndex === 2;
   car.visible = sceneIndex === 2;
   delivery.visible = sceneIndex === 3;
-  city.visible = sceneIndex < 3;
+  van.visible = sceneIndex === 4;
+  city.visible = sceneIndex !== 3;
   if (sceneIndex === 2) routeProgress = params.has('demo') ? .68 : 0;
   if (sceneIndex < 2) routeProgress = 0;
+  const bs = BOX_SIZES[sceneIndex];
+  trackBox.visible = !!bs;
+  if (bs) buildTrackBox(...bs);
   const [step, title, text] = copy[sceneIndex];
   stepEl.textContent = step; titleEl.textContent = title; copyEl.textContent = text;
-  hintEl.textContent = ['Pinch to open Abuja.', 'Make a fist for the route.', 'Make a fist for delivery.', 'Open palm to reset.'][sceneIndex];
+  hintEl.textContent = ['Pinch with one hand to hold Abuja.', 'Other hand: fist shows the car.', 'Other hand: open hides it, fist shows the bike.', 'Other hand: open hides it, fist shows MOVE XL.', 'Other hand: open hides it, fist brings the car.'][sceneIndex];
   dots.forEach((d,i) => d.classList.toggle('on', i === sceneIndex));
 }
 setScene(sceneIndex);
 
-function nextScene() { setScene(sceneIndex >= 3 ? 0 : sceneIndex + 1); }
+function nextScene() { setScene(sceneIndex >= 4 ? 0 : sceneIndex + 1); }
 document.querySelector('#next').addEventListener('click', nextScene);
 document.querySelector('#reset').addEventListener('click', () => setScene(0));
 addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); nextScene(); } if (e.key.toLowerCase() === 'r') setScene(0); });
@@ -244,14 +291,13 @@ function readGesture(points) {
 function actOnGesture(gesture, now) {
   if (!gesture || now < cooldownUntil) { if (!gesture) lastGesture = ''; return; }
   if (gesture !== lastGesture) { lastGesture = gesture; gestureSince = now; return; }
-  const hold = gesture === 'palm' ? 650 : gesture === 'pinch' ? 130 : 190;
+  const hold = gesture === 'palm' ? 320 : gesture === 'pinch' ? 130 : 190;
   if (now - gestureSince < hold) return;
   let acted = false;
   if (gesture === 'pinch' && sceneIndex === 0) { setScene(1); acted = true; }
-  if (gesture === 'fist' && sceneIndex === 1) { setScene(2); acted = true; }
-  else if (gesture === 'fist' && sceneIndex === 2) { setScene(3); acted = true; }
-  if (gesture === 'palm' && sceneIndex === 3) { setScene(0); acted = true; }
-  if (acted) { cooldownUntil = now + 1100; lastGesture = ''; setStatus(gesture + ' seen'); }
+  else if (gesture === 'fist' && sceneIndex >= 1) { setScene(sceneIndex >= 4 ? 2 : sceneIndex + 1); acted = true; }
+  else if (gesture === 'palm' && sceneIndex >= 2) { setScene(1); acted = true; }
+  if (acted) { cooldownUntil = now + 700; gestureSince = now + 100000; setStatus(gesture + ' seen'); }
 }
 
 let landmarker = null;
@@ -265,7 +311,7 @@ async function startCamera() {
     video.srcObject = stream;
     await video.play();
     const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-    const options = delegate => ({ baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate }, runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: .55, minHandPresenceConfidence: .55, minTrackingConfidence: .55 });
+    const options = delegate => ({ baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .55, minHandPresenceConfidence: .55, minTrackingConfidence: .55 });
     try { landmarker = await HandLandmarker.createFromOptions(vision, options('GPU')); }
     catch { landmarker = await HandLandmarker.createFromOptions(vision, options('CPU')); }
     cameraOn = true;
@@ -282,9 +328,9 @@ document.querySelector('#start').addEventListener('click', startCamera);
 if (params.has('demo')) { setStatus('Demo mode'); hintEl.textContent = 'Demo mode. Buttons still work.'; }
 
 const HAND_LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-function drawDots(points, gesture) {
+function drawDots(points, gesture, colour = '#22e58a', clear = true) {
   const w = dotsCanvas.width, h = dotsCanvas.height;
-  dotsCtx.clearRect(0, 0, w, h);
+  if (clear) dotsCtx.clearRect(0, 0, w, h);
   if (!points || !video.videoWidth) return;
   // Match the video cover crop, mirrored like the video element.
   const scale = Math.max(w / video.videoWidth, h / video.videoHeight);
@@ -292,7 +338,7 @@ function drawDots(points, gesture) {
   const ox = (w - dw) / 2, oy = (h - dh) / 2;
   const px = pt => w - (ox + pt.x * dw);
   const py = pt => oy + pt.y * dh;
-  dotsCtx.strokeStyle = 'rgba(34,229,138,.55)';
+  dotsCtx.strokeStyle = colour + '8c';
   dotsCtx.lineWidth = 2;
   dotsCtx.beginPath();
   for (const [a,b] of HAND_LINKS) { dotsCtx.moveTo(px(points[a]), py(points[a])); dotsCtx.lineTo(px(points[b]), py(points[b])); }
@@ -301,7 +347,7 @@ function drawDots(points, gesture) {
     const tip = [4,8,12,16,20].includes(i);
     dotsCtx.beginPath();
     dotsCtx.arc(px(pt), py(pt), tip ? 5 : 3.5, 0, Math.PI * 2);
-    dotsCtx.fillStyle = tip ? '#22e58a' : 'rgba(255,255,255,.92)';
+    dotsCtx.fillStyle = tip ? colour : 'rgba(255,255,255,.92)';
     dotsCtx.fill();
     dotsCtx.strokeStyle = 'rgba(4,21,11,.65)'; dotsCtx.lineWidth = 1; dotsCtx.stroke();
   });
@@ -319,25 +365,35 @@ function track(now) {
   lastDetectAt = now;
   lastVideoTime = video.currentTime;
   const result = landmarker.detectForVideo(video, now);
-  const points = result.landmarks?.[0];
-  if (!points) { setStatus('Show your hand'); lastGesture = ''; drawDots(null); return; }
+  const hands = result.landmarks || [];
+  if (!hands.length) { setStatus('Show your hand'); lastGesture = ''; drawDots(null); return; }
   handSeenAt = now;
-  const gesture = readGesture(points);
-  // Anchor: pinch midpoint while pinching so the city sits between the fingers,
-  // palm centre for a fist, index fingertip otherwise.
+  const gestures = hands.map(readGesture);
+  // Anchor hand: the pinching hand holds the city. Other hand controls characters.
+  let anchor = gestures.indexOf('pinch');
+  if (anchor < 0) anchor = 0;
+  const control = hands.length > 1 ? 1 - anchor : -1;
+  const points = hands[anchor];
+  const anchorGesture = gestures[anchor];
   let ax, ay;
-  if (gesture === 'pinch') { ax = (points[4].x + points[8].x) / 2; ay = (points[4].y + points[8].y) / 2; }
-  else if (gesture === 'fist') { ax = points[9].x; ay = points[9].y; }
+  if (anchorGesture === 'pinch') { ax = (points[4].x + points[8].x) / 2; ay = (points[4].y + points[8].y) / 2; }
+  else if (anchorGesture === 'fist') { ax = points[9].x; ay = points[9].y; }
   else { ax = points[8].x; ay = points[8].y; }
   handTarget.set((0.5 - ax) * 4.2, (0.55 - ay) * 3.1 + .3, 0);
-  // Hand size drives world size: hand closer to camera, city grows.
   const size = dist(points[0], points[9]);
   handScale = THREE.MathUtils.clamp(size / .16, .72, 1.35);
-  // Hand tilt drives a gentle roll so the block feels held.
   handTilt = THREE.MathUtils.clamp(Math.atan2(points[9].x - points[0].x, points[0].y - points[9].y), -.6, .6);
-  drawDots(points, gesture);
-  setStatus(gesture ? gesture + ' held' : 'Hand tracked');
-  actOnGesture(gesture, now);
+  drawDots(points, anchorGesture, '#22e58a', true);
+  if (control >= 0) drawDots(hands[control], gestures[control], '#ffb43a', false);
+  if (anchorGesture === 'pinch' && sceneIndex === 0) actOnGesture('pinch', now);
+  else if (control >= 0) {
+    const g = gestures[control];
+    setStatus(g ? 'Other hand: ' + g : 'Pinch held. Other hand ready');
+    actOnGesture(g, now);
+  } else {
+    setStatus(anchorGesture ? anchorGesture + ' held' : 'Hand tracked');
+    actOnGesture(anchorGesture, now);
+  }
 }
 
 const clock = new THREE.Clock();
@@ -369,10 +425,12 @@ function animate(now) {
     car.position.copy(p); car.position.y += .02;
     car.rotation.set(0, -Math.atan2(ahead.z - p.z, ahead.x - p.x), 0);
   }
+  if (sceneIndex === 4) van.position.y = .02 + Math.sin(t * 2.2) * .02;
   if (sceneIndex === 3) {
     bike.position.y = .05 + Math.sin(t * 3) * .025;
     parcel.rotation.y = .35 + Math.sin(t * 1.6) * .08;
   }
+  boxMat.opacity = .75 + Math.sin(t * 4) * .25;
   renderer.render(scene, camera);
 }
 requestAnimationFrame(animate);
