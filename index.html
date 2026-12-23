@@ -305,7 +305,7 @@ function actOnGesture(gesture, now) {
 }
 
 let landmarker = null;
-let cameraOn = false, camIndex = 0, camDevices = [], anchorHand = 0;
+let cameraOn = false, camIndex = 0, camDevices = [], anchorHand = 0, anchorId = '', anchorCandidate = '', anchorCandidateSince = 0;
 async function startCamera() {
   const btn = document.querySelector('#start');
   btn.disabled = true; btn.textContent = 'Starting';
@@ -387,9 +387,23 @@ function track(now) {
   handSeenAt = now;
   const gestures = hands.map(readGesture);
   // Anchor hand: the pinching hand holds the city. Other hand controls characters.
-  let anchor = gestures.indexOf('pinch');
-  if (anchor >= 0) anchorHand = anchor;
-  if (anchor < 0) anchor = Math.min(anchorHand, hands.length - 1);
+  // Lock onto one holding hand by handedness so two hands never fight.
+  // The anchor only changes if the locked hand is gone or stops pinching
+  // while the other hand pinches steadily for 450ms.
+  const ids = hands.map((h, i) => (result.handedness && result.handedness[i] && result.handedness[i][0] && result.handedness[i][0].categoryName) || ('hand' + i));
+  let anchor = ids.indexOf(anchorId);
+  if (anchor < 0) {
+    anchor = gestures.indexOf('pinch');
+    if (anchor < 0) anchor = 0;
+    anchorId = ids[anchor]; anchorCandidate = '';
+  } else if (gestures[anchor] !== 'pinch') {
+    const other = gestures.findIndex((g, i) => g === 'pinch' && i !== anchor);
+    if (other >= 0) {
+      if (anchorCandidate !== ids[other]) { anchorCandidate = ids[other]; anchorCandidateSince = now; }
+      else if (now - anchorCandidateSince > 450) { anchor = other; anchorId = ids[other]; anchorCandidate = ''; }
+    } else anchorCandidate = '';
+  } else anchorCandidate = '';
+  anchorHand = anchor;
   const control = hands.length > 1 ? 1 - anchor : -1;
   const points = hands[anchor];
   const anchorGesture = gestures[anchor];
@@ -397,7 +411,10 @@ function track(now) {
   // Always anchor on the pinch point of the holding hand, even if the
   // pinch reading flickers while moving, so the scene stays glued to it.
   ax = (points[4].x + points[8].x) / 2; ay = (points[4].y + points[8].y) / 2;
-  handTarget.set((0.5 - ax) * 5.4, (0.55 - ay) * 3.9 + .85, 0);
+  const rawX = (0.5 - ax) * 5.4, rawY = (0.55 - ay) * 3.9 + .85;
+  const jump = Math.hypot(rawX - handTarget.x, rawY - handTarget.y);
+  const blend = jump > 1.6 ? .25 : .65;
+  handTarget.set(handTarget.x + (rawX - handTarget.x) * blend, handTarget.y + (rawY - handTarget.y) * blend, 0);
   const size = dist(points[0], points[9]);
   handScale = THREE.MathUtils.clamp(size / .16, .72, 1.35);
   handTilt = THREE.MathUtils.clamp(Math.atan2(points[9].x - points[0].x, points[0].y - points[9].y), -.6, .6);
