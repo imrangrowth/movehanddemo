@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>MOVE in your hand</title>
+<title>Hand demo</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #07110c; color: #f4fff8; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  #video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: .82; background: radial-gradient(circle at 50% 35%, #17402c 0, #07110c 62%); }
+  #video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); background: radial-gradient(circle at 50% 35%, #17402c 0, #07110c 62%); }
   #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   #dots { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 2; }
   .top { position: fixed; top: max(18px, env(safe-area-inset-top)); left: 20px; right: 20px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 3; }
@@ -28,6 +28,9 @@
   .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.25); transition: .25s ease; }
   .dot.on { width: 26px; border-radius: 99px; background: #22e58a; }
   .hint { position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 8px 12px; border-radius: 999px; background: rgba(4,18,11,.48); color: rgba(244,255,248,.82); font-size: 12px; font-weight: 700; pointer-events: none; white-space: nowrap; }
+  .top, .hint, .panel { display: none !important; }
+  #start { position: fixed; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 5; background: rgba(255,255,255,.92); color: #111; padding: 12px 26px; box-shadow: 0 10px 34px rgba(0,0,0,.28); }
+  #start.on { display: none; }
   @media (max-width: 560px) { .status { display: none; } .hint { top: 84px; } .panel { padding: 16px; } .actions { flex-wrap: nowrap; gap: 8px; } button { padding: 12px 13px; font-size: 14px; white-space: nowrap; } }
 </style>
 <script type="importmap">
@@ -43,12 +46,12 @@
   <div class="status" id="status">Camera off</div>
 </div>
 <div class="hint" id="hint">Start the camera, then pinch.</div>
+<button class="primary" id="start">Start</button>
 <main class="panel">
   <div class="step" id="step">Step one</div>
   <h1 id="title">Pinch to open Abuja.</h1>
   <p id="copy">Hold your hand up and pinch your thumb and index finger together.</p>
   <div class="actions">
-    <button class="primary" id="start">Start camera</button>
     <button class="ghost" id="next">Next scene</button>
     <button class="ghost" id="reset">Reset</button>
   </div>
@@ -145,8 +148,7 @@ function pin(x, z, text) {
   const head = new THREE.Mesh(new THREE.SphereGeometry(.17, 28, 20), green); head.position.y = .48;
   const point = new THREE.Mesh(new THREE.ConeGeometry(.13, .38, 28), green); point.rotation.x = Math.PI; point.position.y = .18;
   const hole = new THREE.Mesh(new THREE.SphereGeometry(.065, 20, 14), white); hole.position.set(0, .5, .13);
-  const tag = label(text); tag.position.y = .92; tag.scale.multiplyScalar(.72);
-  g.add(head, point, hole, tag); g.position.set(x, .3, z);
+  g.add(head, point, hole); g.position.set(x, .3, z);
   return g;
 }
 
@@ -198,7 +200,7 @@ const riderBody = cylinder(.13,.17,.52, dark, -.02,.92,0); riderBody.rotation.z 
 const helmet = new THREE.Mesh(new THREE.SphereGeometry(.19,24,18), green); helmet.position.set(.13,1.28,0); bike.add(helmet);
 bike.add(box(.34,.34,.34, amber, -.48,.72,0));
 delivery.add(bike);
-const found = label('Driver found', 'MOVE Bike is close'); found.position.set(0,1.42,0); delivery.add(found);
+
 
 // XL van character
 const van = new THREE.Group(); van.visible = false; van.position.set(0,.02,.28); world.add(van);
@@ -209,7 +211,7 @@ van.add(box(1.72,.14,.74, green, -.12,.98,0));
 [[-.72,-.38],[.78,-.38],[-.72,.38],[.78,.38]].forEach(([x,z]) => {
   const wheel = cylinder(.17,.17,.09,dark,x,.17,z,22); wheel.rotation.x = Math.PI/2; van.add(wheel);
 });
-const vanTag = label('MOVE XL', 'For bigger loads'); vanTag.position.set(0,1.55,0); van.add(vanTag);
+
 
 // Dotted tracking box around the 3D character
 const trackBox = new THREE.Group(); world.add(trackBox);
@@ -315,16 +317,18 @@ async function startCamera() {
     try { landmarker = await HandLandmarker.createFromOptions(vision, options('GPU')); }
     catch { landmarker = await HandLandmarker.createFromOptions(vision, options('CPU')); }
     cameraOn = true;
-    btn.textContent = 'Camera on';
+    btn.textContent = 'Camera on'; btn.classList.add('on');
     setStatus('Show your hand');
   } catch (error) {
     console.error(error);
-    btn.disabled = false; btn.textContent = 'Try camera again';
+    btn.disabled = false; btn.textContent = 'Start'; btn.classList.remove('on');
     setStatus('Camera blocked');
     hintEl.textContent = 'Camera needs HTTPS or localhost. Buttons still work.';
   }
 }
 document.querySelector('#start').addEventListener('click', startCamera);
+addEventListener('pointerdown', () => { if (!cameraOn) startCamera(); });
+if (!params.has('demo')) startCamera();
 if (params.has('demo')) { setStatus('Demo mode'); hintEl.textContent = 'Demo mode. Buttons still work.'; }
 
 const HAND_LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
