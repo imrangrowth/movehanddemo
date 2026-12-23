@@ -287,8 +287,8 @@ function readGesture(points) {
   const pinch = dist(points[4], points[8]) / scale;
   const tips = [8,12,16,20], pips = [6,10,14,18];
   const extended = tips.filter((tip,i) => dist(points[tip], points[0]) > dist(points[pips[i]], points[0]) * 1.12).length;
-  if (pinch < .38 && extended >= 1) return 'pinch';
-  if (extended <= 1 && pinch >= .38) return 'fist';
+  if (pinch < .34 || (pinch < .52 && extended >= 2)) return 'pinch';
+  if (extended <= 1 && pinch >= .52) return 'fist';
   if (extended >= 4 && pinch > .75) return 'palm';
   return '';
 }
@@ -305,7 +305,7 @@ function actOnGesture(gesture, now) {
 }
 
 let landmarker = null;
-let cameraOn = false, camIndex = 0, camDevices = [];
+let cameraOn = false, camIndex = 0, camDevices = [], anchorHand = 0;
 async function startCamera() {
   const btn = document.querySelector('#start');
   btn.disabled = true; btn.textContent = 'Starting';
@@ -378,7 +378,7 @@ let lastVideoTime = -1;
 let lastDetectAt = 0;
 function track(now) {
   if (!cameraOn || !landmarker || video.readyState < 2 || video.currentTime === lastVideoTime) return;
-  if (now - lastDetectAt < 33) return;
+  if (now - lastDetectAt < 16) return;
   lastDetectAt = now;
   lastVideoTime = video.currentTime;
   const result = landmarker.detectForVideo(video, now);
@@ -388,15 +388,16 @@ function track(now) {
   const gestures = hands.map(readGesture);
   // Anchor hand: the pinching hand holds the city. Other hand controls characters.
   let anchor = gestures.indexOf('pinch');
-  if (anchor < 0) anchor = 0;
+  if (anchor >= 0) anchorHand = anchor;
+  if (anchor < 0) anchor = Math.min(anchorHand, hands.length - 1);
   const control = hands.length > 1 ? 1 - anchor : -1;
   const points = hands[anchor];
   const anchorGesture = gestures[anchor];
   let ax, ay;
-  if (anchorGesture === 'pinch') { ax = (points[4].x + points[8].x) / 2; ay = (points[4].y + points[8].y) / 2; }
-  else if (anchorGesture === 'fist') { ax = points[9].x; ay = points[9].y; }
-  else { ax = points[8].x; ay = points[8].y; }
-  handTarget.set((0.5 - ax) * 4.2, (0.55 - ay) * 3.1 + .3, 0);
+  // Always anchor on the pinch point of the holding hand, even if the
+  // pinch reading flickers while moving, so the scene stays glued to it.
+  ax = (points[4].x + points[8].x) / 2; ay = (points[4].y + points[8].y) / 2;
+  handTarget.set((0.5 - ax) * 5.4, (0.55 - ay) * 3.9 + .85, 0);
   const size = dist(points[0], points[9]);
   handScale = THREE.MathUtils.clamp(size / .16, .72, 1.35);
   handTilt = THREE.MathUtils.clamp(Math.atan2(points[9].x - points[0].x, points[0].y - points[9].y), -.6, .6);
@@ -426,7 +427,7 @@ function animate(now) {
   idlePos.set(0, .22 + Math.sin(t * 1.4) * .05, 0);
   const desired = idle ? idlePos : handTarget;
   // Frame rate independent smoothing: fast enough to feel attached to the hand.
-  const follow = 1 - Math.exp(-dt * 16);
+  const follow = 1 - Math.exp(-dt * 24);
   world.position.lerp(desired, follow);
   const goalScale = targetScale * (idle ? 1 : handScale);
   const s = THREE.MathUtils.lerp(world.scale.x, goalScale, 1 - Math.exp(-dt * 10));
