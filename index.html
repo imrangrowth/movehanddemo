@@ -33,7 +33,7 @@ const video=document.querySelector('#video'),statusEl=document.querySelector('#s
 const meshCanvas=document.querySelector('#mesh'),mctx=meshCanvas.getContext('2d');
 const params=new URLSearchParams(location.search);
 const renderer=new THREE.WebGLRenderer({canvas:document.querySelector('#gl'),alpha:true,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.5:2));
+renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.25:1.75));
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(50,1,.1,100);camera.position.z=7.2;
 scene.add(new THREE.AmbientLight(0xffffff,.75));
 const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(3,5,6);scene.add(key);
@@ -42,7 +42,7 @@ const group=new THREE.Group();scene.add(group);group.position.set(0,.15,0);
 // Rounded box: superellipsoid, exponent driven by fillet percent
 let fillet=0,filletTarget=0,pull=0,pullTarget=0,spin=false,frozen=false,following=true,created=false,showFaces=false;
 function roundedGeometry(f,p){
-  const seg=42,geo=new THREE.SphereGeometry(1.05,seg,seg),pos=geo.attributes.position,v=new THREE.Vector3();
+  const seg=24,geo=new THREE.SphereGeometry(1.05,seg,seg),pos=geo.attributes.position,v=new THREE.Vector3();
   const e=2+ (1-f)*7; // f=0 sharp cube-ish, f=1 sphere-ish
   for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).normalize();
     const s=Math.pow(Math.pow(Math.abs(v.x),e)+Math.pow(Math.abs(v.y),e)+Math.pow(Math.abs(v.z),e),-1/e);
@@ -144,7 +144,7 @@ function drawHandMesh(points,pinching){
     }
   }
   const LINKS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-  mctx.strokeStyle='rgba(46,230,214,.85)';mctx.lineWidth=1.6;mctx.shadowColor='#2ee6d6';mctx.shadowBlur=6;
+  mctx.strokeStyle='rgba(46,230,214,.85)';mctx.lineWidth=1.6;
   for(const[a,b]of LINKS){mctx.beginPath();mctx.moveTo(...P[a]);mctx.lineTo(...P[b]);mctx.stroke()}
   for(let i=0;i<21;i++){mctx.beginPath();mctx.arc(P[i][0],P[i][1],[4,8,12,16,20].includes(i)?4:3,0,7);
     mctx.fillStyle=points[i].z<-.02?'#a8fff6':'#2ee6d6';mctx.fill();mctx.beginPath();mctx.shadowBlur=0}
@@ -217,7 +217,7 @@ function twoHand(now,hands,ids){
 async function startCamera(){
   const btn=document.querySelector('#start');btn.disabled=true;btn.textContent='Starting';
   try{
-    const opts={width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}};
+    const opts={width:{ideal:960},height:{ideal:540},frameRate:{ideal:30}};
     if(camDevices[camIndex]?.deviceId)opts.deviceId={exact:camDevices[camIndex].deviceId};else opts.facingMode='user';
     video.srcObject=await navigator.mediaDevices.getUserMedia({video:opts,audio:false});
     await video.play();
