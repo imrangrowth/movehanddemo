@@ -1,474 +1,232 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Hand demo</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hand model</title>
 <style>
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #07110c; color: #f4fff8; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  #video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); background: radial-gradient(circle at 50% 35%, #17402c 0, #07110c 62%); }
-  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-  #dots { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 2; }
-  .top { position: fixed; top: max(18px, env(safe-area-inset-top)); left: 20px; right: 20px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 3; }
-  .brand { font-size: 28px; line-height: 1; font-weight: 900; letter-spacing: .14em; }
-  .brand span { color: #22e58a; }
-  .tag { margin-top: 7px; font-size: 13px; color: rgba(244,255,248,.78); letter-spacing: .02em; }
-  .status { padding: 9px 12px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(4,18,11,.72); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-  .panel { position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); z-index: 4; text-align: center; padding: 18px; border: 1px solid rgba(255,255,255,.16); border-radius: 26px; background: rgba(4,18,11,.78); box-shadow: 0 24px 70px rgba(0,0,0,.35); }
-  .step { color: #22e58a; font-size: 12px; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; }
-  h1 { margin: 7px 0 6px; font-size: clamp(28px, 6vw, 44px); line-height: 1.02; letter-spacing: -.035em; }
-  p { margin: 0 auto; max-width: 430px; color: rgba(244,255,248,.78); font-size: 15px; line-height: 1.45; }
-  .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
-  button { appearance: none; border: 0; cursor: pointer; border-radius: 999px; padding: 13px 18px; font: inherit; font-weight: 850; }
-  .primary { background: #22e58a; color: #04150b; }
-  .ghost { background: rgba(255,255,255,.1); color: #f4fff8; border: 1px solid rgba(255,255,255,.16); }
-  button:active { transform: scale(.97); }
-  .dots { display: flex; gap: 7px; justify-content: center; margin-top: 15px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.25); transition: .25s ease; }
-  .dot.on { width: 26px; border-radius: 99px; background: #22e58a; }
-  .hint { position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 8px 12px; border-radius: 999px; background: rgba(4,18,11,.48); color: rgba(244,255,248,.82); font-size: 12px; font-weight: 700; pointer-events: none; white-space: nowrap; }
-  .top, .hint, .panel { display: none !important; }
-  #start { position: fixed; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 5; background: rgba(255,255,255,.92); color: #111; padding: 12px 26px; box-shadow: 0 10px 34px rgba(0,0,0,.28); }
-  #start.on { display: none; }
-  #cam { position: fixed; right: 18px; bottom: max(22px, env(safe-area-inset-bottom)); z-index: 5; width: 46px; height: 46px; padding: 0; border-radius: 50%; background: rgba(255,255,255,.9); color: #111; font-size: 20px; box-shadow: 0 10px 34px rgba(0,0,0,.28); }
-  @media (max-width: 560px) { .status { display: none; } .hint { top: 84px; } .panel { padding: 16px; } .actions { flex-wrap: nowrap; gap: 8px; } button { padding: 12px 13px; font-size: 14px; white-space: nowrap; } }
-</style>
-<script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.166.1/build/three.module.js" } }
-</script>
-</head>
-<body>
-<video id="video" playsinline muted></video>
-<canvas id="scene"></canvas>
-<canvas id="dots"></canvas>
-<div class="top">
-  <div><div class="brand">MOVE<span>.</span></div><div class="tag">Abuja, in your hand.</div></div>
-  <div class="status" id="status">Camera off</div>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#bffcff}
+#video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#gl,#mesh{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#mesh{z-index:3}#gl{z-index:2}
+#hud{position:fixed;top:max(18px,env(safe-area-inset-top));left:0;right:0;text-align:center;z-index:5;text-shadow:0 1px 12px #000}
+#title{font-size:clamp(15px,2.4vw,24px);letter-spacing:.18em;font-weight:700}
+#status{margin-top:6px;font-size:clamp(11px,1.6vw,15px);letter-spacing:.14em;color:#67f6ff}
+#bar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));z-index:6;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:min(96vw,860px)}
+button{border:1px solid rgba(103,246,255,.55);background:rgba(0,20,24,.72);color:#d9feff;border-radius:999px;padding:10px 14px;font:inherit;font-size:12px;letter-spacing:.08em;cursor:pointer;backdrop-filter:blur(8px)}
+button:active,button.on{background:rgba(0,180,200,.85);color:#00181c}
+#slicer{position:fixed;right:18px;top:84px;width:min(300px,42vw);z-index:5;border:1px solid rgba(103,246,255,.5);background:rgba(0,12,16,.78);padding:12px;display:none}
+#slicer h3{margin:0 0 8px;font-size:12px;letter-spacing:.16em}#slicer canvas{width:100%;height:150px;display:block}
+#slicer p{margin:8px 0 0;font-size:11px;line-height:1.5;color:#a8eef4}
+</style></head><body>
+<video id="video" playsinline muted></video><canvas id="gl"></canvas><canvas id="mesh"></canvas>
+<div id="hud"><div id="title">NEW RHINO BOX</div><div id="status">START CAMERA</div></div>
+<div id="slicer"><h3>READY TO PRINT</h3><canvas id="sliceCanvas" width="300" height="170"></canvas><p id="sliceText">Supports on. It needs a little support, which prints fine.</p></div>
+<div id="bar">
+<button id="start">Start</button><button data-cmd="cube">Create cube</button><button data-cmd="follow">Follow hand</button>
+<button data-cmd="fillet">Round corners</button><button data-cmd="freeze">Freeze</button><button data-cmd="faces">Identify faces</button>
+<button data-cmd="pull">Pull face 6</button><button data-cmd="numbers">Numbers off</button><button data-cmd="spin">Spin Y</button>
+<button data-cmd="print">Prepare print</button><button id="cam" title="Switch camera">&#8635;</button>
 </div>
-<div class="hint" id="hint">Start the camera, then pinch.</div>
-<button class="primary" id="start">Start</button>
-<button id="cam" title="Switch camera" aria-label="Switch camera">&#8635;</button>
-<main class="panel">
-  <div class="step" id="step">Step one</div>
-  <h1 id="title">Pinch to open Abuja.</h1>
-  <p id="copy">Hold your hand up and pinch your thumb and index finger together.</p>
-  <div class="actions">
-    <button class="ghost" id="next">Next scene</button>
-    <button class="ghost" id="reset">Reset</button>
-  </div>
-  <div class="dots"><span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
-</main>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.166.1/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
-import { FilesetResolver, HandLandmarker } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
-
-const video = document.querySelector('#video');
-const canvas = document.querySelector('#scene');
-const dotsCanvas = document.querySelector('#dots');
-const dotsCtx = dotsCanvas.getContext('2d');
-const statusEl = document.querySelector('#status');
-const hintEl = document.querySelector('#hint');
-const stepEl = document.querySelector('#step');
-const titleEl = document.querySelector('#title');
-const copyEl = document.querySelector('#copy');
-const dots = [...document.querySelectorAll('.dot')];
-const params = new URLSearchParams(location.search);
-const demoScene = Number(params.get('demo'));
-
-const copy = [
-  ['Step one', 'Pinch to open Abuja.', 'Hold your hand up and pinch your thumb and index finger together.'],
-  ['Wuse 2', 'Your pickup is ready.', 'Keep pinching with one hand. Close the other hand into a fist and the car appears.'],
-  ['On the way', 'The car is moving.', 'Open your other hand and the car disappears. Fist again for the bike.'],
-  ['Driver found', 'Ride or delivery. One place.', 'Open your other hand and the character disappears. Fist again for the next one.'],
-  ['MOVE XL', 'Bigger loads. Same MOVE.', 'Open your other hand to hide it. Fist again to bring the car back.']
-];
-
-let sceneIndex = Number.isInteger(demoScene) && demoScene >= 0 && demoScene <= 4 ? demoScene : 0;
-let targetScale = sceneIndex === 0 ? 0.001 : 1;
-let routeProgress = sceneIndex >= 2 ? 1 : 0;
-let handTarget = new THREE.Vector3(0, 0.25, 0);
-let handSeenAt = 0;
-let lastGesture = '';
-let gestureSince = 0;
-let cooldownUntil = 0;
-let handScale = 1;
-let handTilt = 0;
-let statusText = '';
-function setStatus(text) { if (text !== statusText) { statusText = text; statusEl.textContent = text; } }
-
-const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.5 : 2));
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-camera.position.set(0, 2.7, 7.4);
-camera.lookAt(0, 0, 0);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x123524, 2.4));
-const sun = new THREE.DirectionalLight(0xffffff, 3.2);
-sun.position.set(3, 6, 4);
-scene.add(sun);
-
-const green = new THREE.MeshStandardMaterial({ color: 0x18d978, roughness: .35, metalness: .05 });
-const dark = new THREE.MeshStandardMaterial({ color: 0x10251a, roughness: .65 });
-const cream = new THREE.MeshStandardMaterial({ color: 0xf2ead8, roughness: .8 });
-const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .45 });
-const amber = new THREE.MeshStandardMaterial({ color: 0xffb43a, roughness: .5 });
-const glass = new THREE.MeshStandardMaterial({ color: 0x9be7ff, roughness: .15, metalness: .1, transparent: true, opacity: .82 });
-
-const world = new THREE.Group();
-world.position.set(0, 0.15, 0);
-world.scale.setScalar(targetScale);
-scene.add(world);
-
-function box(w, h, d, mat, x=0, y=0, z=0) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  return mesh;
+import {FilesetResolver,HandLandmarker} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+const video=document.querySelector('#video'),statusEl=document.querySelector('#status'),titleEl=document.querySelector('#title');
+const meshCanvas=document.querySelector('#mesh'),mctx=meshCanvas.getContext('2d');
+const params=new URLSearchParams(location.search);
+const renderer=new THREE.WebGLRenderer({canvas:document.querySelector('#gl'),alpha:true,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.5:2));
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(50,1,.1,100);camera.position.z=7.2;
+scene.add(new THREE.AmbientLight(0xffffff,.75));
+const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(3,5,6);scene.add(key);
+const rim=new THREE.DirectionalLight(0x66f6ff,1.6);rim.position.set(-4,2,-3);scene.add(rim);
+const group=new THREE.Group();scene.add(group);group.position.set(0,.15,0);
+// Rounded box: superellipsoid, exponent driven by fillet percent
+let fillet=0,filletTarget=0,pull=0,pullTarget=0,spin=false,frozen=false,following=true,created=false,showFaces=false;
+function roundedGeometry(f,p){
+  const seg=42,geo=new THREE.SphereGeometry(1.05,seg,seg),pos=geo.attributes.position,v=new THREE.Vector3();
+  const e=2+ (1-f)*7; // f=0 sharp cube-ish, f=1 sphere-ish
+  for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).normalize();
+    const s=Math.pow(Math.pow(Math.abs(v.x),e)+Math.pow(Math.abs(v.y),e)+Math.pow(Math.abs(v.z),e),-1/e);
+    v.multiplyScalar(1.05*s);
+    if(p>0 && v.z>.55 && Math.abs(v.x)<.62 && Math.abs(v.y)<.62) v.z-=p*.55; // face 6 pulled in
+    pos.setXYZ(i,v.x,v.y,v.z);}
+  geo.computeVertexNormals();return geo;
 }
-function cylinder(r1, r2, h, mat, x=0, y=0, z=0, seg=24) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat);
-  mesh.position.set(x, y, z);
-  return mesh;
+const mat=new THREE.MeshPhysicalMaterial({color:0xf4f7f7,roughness:.32,metalness:.05,clearcoat:.5});
+const cube=new THREE.Mesh(roundedGeometry(0,0),mat);group.add(cube);
+const edges=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2.12,2.12,2.12),20),
+  new THREE.LineBasicMaterial({color:0x67f6ff,transparent:true,opacity:.55}));group.add(edges);
+group.visible=params.has('demo');created=params.has('demo');
+// 26 face labels: 6 faces + 12 edges + 8 corners
+const labels=new THREE.Group();group.add(labels);labels.visible=false;
+function makeLabel(text,pos){
+  const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');
+  x.fillStyle='rgba(0,30,36,.85)';x.beginPath();x.arc(48,48,34,0,7);x.fill();
+  x.strokeStyle='#67f6ff';x.lineWidth=3;x.stroke();x.fillStyle='#dffcff';x.font='bold 34px monospace';
+  x.textAlign='center';x.textBaseline='middle';x.fillText(text,48,50);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));
+  sp.position.copy(pos);sp.scale.setScalar(.34);return sp;
 }
-function label(text, sub='') {
-  const c = document.createElement('canvas'); c.width = 640; c.height = sub ? 190 : 140;
-  const x = c.getContext('2d');
-  x.fillStyle = 'rgba(4,24,14,.92)';
-  x.beginPath(); x.roundRect(8, 8, 624, c.height - 16, 42); x.fill();
-  x.strokeStyle = 'rgba(34,229,138,.75)'; x.lineWidth = 4; x.stroke();
-  x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.font = '800 54px Inter, Arial';
-  x.fillText(text, 320, sub ? 78 : 88);
-  if (sub) { x.fillStyle = 'rgba(255,255,255,.72)'; x.font = '600 34px Inter, Arial'; x.fillText(sub, 320, 132); }
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-  sprite.scale.set(1.65, sub ? .49 : .36, 1);
-  return sprite;
+{let n=1;const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+ for(const d of dirs)labels.add(makeLabel(String(n++),new THREE.Vector3(d[0]*1.28,d[1]*1.28,d[2]*1.28)));
+ for(const a of[-1,1])for(const b of[-1,1]){labels.add(makeLabel(String(n++),new THREE.Vector3(a*1.08,b*1.08,0)));
+  labels.add(makeLabel(String(n++),new THREE.Vector3(a*1.08,0,b*1.08)));labels.add(makeLabel(String(n++),new THREE.Vector3(0,a*1.08,b*1.08)));}
+ for(const a of[-1,1])for(const b of[-1,1])for(const c of[-1,1])labels.add(makeLabel(String(n++),new THREE.Vector3(a*1.02,b*1.02,c*1.02)));}
+function setStatus(t){statusEl.textContent=t}
+function rebuild(){const g=roundedGeometry(fillet,pull);cube.geometry.dispose();cube.geometry=g}
+function command(cmd){
+  if(cmd==='cube'){created=true;group.visible=true;titleEl.textContent='NEW RHINO BOX';setStatus('POSITION + RIGHT PINCH')}
+  if(cmd==='follow'){following=true;frozen=false;setStatus('FOLLOWING HAND ROTATION + POSITION')}
+  if(cmd==='fillet'){filletTarget=filletTarget>.4?0:.51;setStatus('FILLET + LEFT PINCH - ENTER ENDS IT')}
+  if(cmd==='freeze'){frozen=true;following=false;setStatus('FROZEN')}
+  if(cmd==='faces'){showFaces=true;labels.visible=true;setStatus('26 FACES')}
+  if(cmd==='pull'){pullTarget=pullTarget>.4?0:.56;setStatus('FACE 6 IN 56.4 MM')}
+  if(cmd==='numbers'){showFaces=false;labels.visible=false;setStatus('NUMBERS OFF')}
+  if(cmd==='spin'){spin=!spin;setStatus(spin?'SPIN Y':'SPIN OFF')}
+  if(cmd==='print'){document.querySelector('#slicer').style.display='block';drawSlice();setStatus('READY TO PRINT')}
 }
-function pin(x, z, text) {
-  const g = new THREE.Group();
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.17, 28, 20), green); head.position.y = .48;
-  const point = new THREE.Mesh(new THREE.ConeGeometry(.13, .38, 28), green); point.rotation.x = Math.PI; point.position.y = .18;
-  const hole = new THREE.Mesh(new THREE.SphereGeometry(.065, 20, 14), white); hole.position.set(0, .5, .13);
-  g.add(head, point, hole); g.position.set(x, .3, z);
-  return g;
+document.querySelectorAll('[data-cmd]').forEach(b=>b.addEventListener('click',()=>command(b.dataset.cmd)));
+addEventListener('keydown',e=>{if(e.key==='Enter')setStatus(filletTarget?'FILLET '+Math.round(filletTarget*100)+'%':'READY')});
+function drawSlice(){
+  const c=document.querySelector('#sliceCanvas'),x=c.getContext('2d');x.clearRect(0,0,300,170);
+  x.strokeStyle='rgba(103,246,255,.35)';for(let i=0;i<300;i+=20){x.beginPath();x.moveTo(i,0);x.lineTo(i,170);x.stroke()}
+  for(let i=0;i<170;i+=20){x.beginPath();x.moveTo(0,i);x.lineTo(300,i);x.stroke()}
+  x.fillStyle='#e8f4f4';const r=18+fillet*34;x.beginPath();x.roundRect(85,28,130,112,r);x.fill();
+  x.strokeStyle='#67f6ff';x.lineWidth=2;for(let y=140;y<162;y+=6){x.beginPath();x.moveTo(95,y);x.lineTo(205,y);x.stroke()}
+  x.fillStyle='#67f6ff';x.font='11px monospace';x.fillText('SUPPORTS',118,166);
 }
-
-// City block
-const city = new THREE.Group(); world.add(city);
-const base = box(3.5, .22, 2.35, cream, 0, -.12, 0); city.add(base);
-const roadMat = new THREE.MeshStandardMaterial({ color: 0x24352c, roughness: .9 });
-city.add(box(3.52, .035, .34, roadMat, 0, .015, .28));
-city.add(box(.34, .035, 2.37, roadMat, -.55, .02, 0));
-city.add(box(3.52, .035, .22, roadMat, 0, .018, -.72));
-for (let i = 0; i < 11; i++) city.add(box(.18, .012, .035, white, -1.55 + i * .31, .045, .28));
-const buildings = [[-1.35,-.78,.5,.62],[-.95,-.82,.4,.45],[.05,-.85,.58,.78],[.82,-.8,.46,.55],[1.35,-.76,.54,.68],[-1.42,.82,.5,.34],[.18,.86,.62,.3],[1.38,.84,.54,.38]];
-buildings.forEach(([x,z,w,h], i) => {
-  const mat = new THREE.MeshStandardMaterial({ color: [0xe8ddc8,0xd7e8dc,0xf4f0e6,0xcfe3d5][i % 4], roughness: .82 });
-  city.add(box(w, h, .48, mat, x, h/2, z));
-  city.add(box(w*.72, .035, .5, green, x, h + .02, z));
-});
-city.add(pin(-1.25, .28, 'Wuse 2'));
-const jabiPin = pin(1.28, -.72, 'Jabi Lake Mall'); jabiPin.visible = false; city.add(jabiPin);
-
-// Route
-const routePoints = [new THREE.Vector3(-1.25,.18,.28), new THREE.Vector3(-.55,.18,.28), new THREE.Vector3(-.55,.18,-.72), new THREE.Vector3(.45,.18,-.72), new THREE.Vector3(1.28,.18,-.72)];
-const curve = new THREE.CatmullRomCurve3(routePoints, false, 'catmullrom', .08);
-const routeGeo = new THREE.TubeGeometry(curve, 90, .05, 10, false);
-const route = new THREE.Mesh(routeGeo, new THREE.MeshBasicMaterial({ color: 0x22e58a }));
-route.visible = false; world.add(route);
-const routeIndexCount = routeGeo.index.count;
-
-// Car
-const car = new THREE.Group();
-car.add(box(.62,.2,.34, green, 0,.18,0));
-car.add(box(.34,.2,.3, glass, -.02,.36,0));
-[[-.2,-.19],[.2,-.19],[-.2,.19],[.2,.19]].forEach(([x,z]) => {
-  const wheel = cylinder(.085,.085,.055,dark,x,.08,z,20); wheel.rotation.x = Math.PI/2; car.add(wheel);
-});
-car.scale.setScalar(1.25); car.visible = false; world.add(car);
-
-// Delivery scene
-const delivery = new THREE.Group(); delivery.visible = false; world.add(delivery);
-const parcel = box(.62,.62,.62, amber, -.72,.48,.15); parcel.rotation.y = .35; delivery.add(parcel);
-delivery.add(box(.64,.08,.16, cream, -.72,.48,.15));
-const bike = new THREE.Group(); bike.position.set(.62,.05,.1); bike.rotation.y = -.25;
-[-.38,.38].forEach(x => {
-  const wheel = new THREE.Mesh(new THREE.TorusGeometry(.24,.045,12,28), dark); wheel.position.set(x,.25,0); bike.add(wheel);
-});
-const frame = cylinder(.035,.035,.78,green,0,.42,0); frame.rotation.z = Math.PI/2.25; bike.add(frame);
-bike.add(box(.52,.12,.28, green, .05,.58,0));
-const riderBody = cylinder(.13,.17,.52, dark, -.02,.92,0); riderBody.rotation.z = -.28; bike.add(riderBody);
-const helmet = new THREE.Mesh(new THREE.SphereGeometry(.19,24,18), green); helmet.position.set(.13,1.28,0); bike.add(helmet);
-bike.add(box(.34,.34,.34, amber, -.48,.72,0));
-delivery.add(bike);
-
-
-// XL van character
-const van = new THREE.Group(); van.visible = false; van.position.set(0,.02,.28); world.add(van);
-van.add(box(1.7,.72,.72, white, -.12,.55,0));
-van.add(box(.55,.5,.7, green, .92,.44,0));
-van.add(box(.4,.3,.62, glass, 1.02,.58,0));
-van.add(box(1.72,.14,.74, green, -.12,.98,0));
-[[-.72,-.38],[.78,-.38],[-.72,.38],[.78,.38]].forEach(([x,z]) => {
-  const wheel = cylinder(.17,.17,.09,dark,x,.17,z,22); wheel.rotation.x = Math.PI/2; van.add(wheel);
-});
-
-
-// Dotted tracking box around the 3D character
-const trackBox = new THREE.Group(); world.add(trackBox);
-const boxMat = new THREE.LineDashedMaterial({ color: 0x22e58a, dashSize: .09, gapSize: .07, transparent: true, opacity: .95 });
-const cornerMat = new THREE.MeshBasicMaterial({ color: 0x22e58a });
-function buildTrackBox(w, h, d, cy) {
-  trackBox.clear();
-  const x = w/2, y0 = cy - h/2, y1 = cy + h/2, z = d/2;
-  const corners = [[-x,y0,-z],[x,y0,-z],[x,y1,-z],[-x,y1,-z],[-x,y0,z],[x,y0,z],[x,y1,z],[-x,y1,z]];
-  const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
-  const pts = [];
-  edges.forEach(([a,b]) => { pts.push(new THREE.Vector3(...corners[a]), new THREE.Vector3(...corners[b])); });
-  const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), boxMat);
-  lines.computeLineDistances();
-  trackBox.add(lines);
-  corners.forEach(c => {
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(.045, 12, 10), cornerMat);
-    dot.position.set(...c); trackBox.add(dot);
-  });
-  // Dots along the front edges too, so it reads as a dot box from the camera
-  const front = [[-x,y0,z],[x,y0,z],[x,y1,z],[-x,y1,z]];
-  for (let e = 0; e < 4; e++) {
-    const a = front[e], b = front[(e+1)%4];
-    const n = Math.max(3, Math.round(Math.hypot(b[0]-a[0], b[1]-a[1]) / .22));
-    for (let i = 1; i < n; i++) {
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(.028, 10, 8), cornerMat);
-      dot.position.set(a[0] + (b[0]-a[0]) * i/n, a[1] + (b[1]-a[1]) * i/n, z);
-      trackBox.add(dot);
+// ---------- One Euro filter, per landmark ----------
+class OneEuro{constructor(min=1.4,beta=.035){this.min=min;this.beta=beta;this.x=null;this.dx=0;this.t=0}
+  alpha(cut,dt){const tau=1/(2*Math.PI*cut);return 1/(1+tau/dt)}
+  filter(v,t){if(this.x===null){this.x=v;this.t=t;return v}
+    const dt=Math.max((t-this.t)/1000,.001);this.t=t;
+    const dv=(v-this.x)/dt,aD=this.alpha(1,dt);this.dx+=aD*(dv-this.dx);
+    const cut=this.min+this.beta*Math.abs(this.dx),a=this.alpha(cut,dt);
+    this.x+=a*(v-this.x);return this.x}}
+const filters={};
+function smoothHand(id,points,now){
+  if(!filters[id])filters[id]=points.map(()=>({x:new OneEuro(),y:new OneEuro(),z:new OneEuro()}));
+  return points.map((p,i)=>({x:filters[id][i].x.filter(p.x,now),y:filters[id][i].y.filter(p.y,now),z:filters[id][i].z.filter(p.z||0,now)}));
+}
+// ---------- Triangulated cyan hand mesh ----------
+const FINGERS=[[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]];
+const PALM_TRIS=[[0,1,5],[0,5,9],[0,9,13],[0,13,17],[5,6,9],[9,10,13],[13,14,17],[1,2,5],[17,18,0]];
+function project(p){
+  const vw=video.videoWidth||1280,vh=video.videoHeight||720,W=meshCanvas.width,H=meshCanvas.height;
+  const scale=Math.max(W/vw,H/vh),dw=vw*scale,dh=vh*scale,ox=(W-dw)/2,oy=(H-dh)/2;
+  return [W-(ox+p.x*dw),oy+p.y*dh]; // mirrored to match video
+}
+function drawHandMesh(points,pinching){
+  const P=points.map(project);
+  mctx.lineJoin='round';
+  const tri=(a,b,c,fill)=>{mctx.beginPath();mctx.moveTo(...P[a]);mctx.lineTo(...P[b]);mctx.lineTo(...P[c]);mctx.closePath();
+    if(fill){mctx.fillStyle=fill;mctx.fill()}mctx.strokeStyle='rgba(80,240,255,.85)';mctx.lineWidth=1.1;mctx.stroke()};
+  for(const t of PALM_TRIS)tri(t[0],t[1],t[2],'rgba(0,200,230,.10)');
+  // finger ribbons: quad strips with width tapering to tip, triangulated
+  for(const f of FINGERS){
+    const chain=[f[0]- (f[0]===1?1:4),...f]; // knuckle base into palm (thumb base=wrist)
+    const left=[],right=[];
+    for(let i=0;i<chain.length;i++){
+      const idx=chain[i],prev=P[chain[Math.max(0,i-1)]],next=P[chain[Math.min(chain.length-1,i+1)]];
+      let dx=next[0]-prev[0],dy=next[1]-prev[1];const len=Math.hypot(dx,dy)||1;dx/=len;dy/=len;
+      const w=(i===chain.length-1?3.2:8.5-i*1.1)*(meshCanvas.width/1100+.55);
+      left.push([P[idx][0]-dy*w,P[idx][1]+dx*w]);right.push([P[idx][0]+dy*w,P[idx][1]-dx*w]);
+    }
+    for(let i=0;i<chain.length-1;i++){
+      const quad=[left[i],right[i],right[i+1],left[i+1]];
+      for(const t of[[0,1,2],[0,2,3]]){mctx.beginPath();mctx.moveTo(...quad[t[0]]);mctx.lineTo(...quad[t[1]]);mctx.lineTo(...quad[t[2]]);mctx.closePath();
+        mctx.fillStyle='rgba(0,200,230,.10)';mctx.fill();mctx.strokeStyle='rgba(80,240,255,.85)';mctx.lineWidth=1.1;mctx.stroke()}
     }
   }
+  for(let i=0;i<21;i++){mctx.beginPath();mctx.arc(P[i][0],P[i][1],[4,8,12,16,20].includes(i)?3.4:2.2,0,7);
+    mctx.fillStyle='#c8fbff';mctx.fill()}
+  if(pinching){const mx=(P[4][0]+P[8][0])/2,my=(P[4][1]+P[8][1])/2;
+    mctx.beginPath();mctx.arc(mx,my,15,0,7);mctx.strokeStyle='#ffe27a';mctx.lineWidth=2.5;mctx.stroke()}
 }
-const BOX_SIZES = [null, [3.9,1.9,2.7,.55], [3.9,1.9,2.7,.55], [2.7,2.3,1.4,.75], [3.1,2.3,1.6,.7]];
-function setScene(next) {
-  sceneIndex = Math.max(0, Math.min(4, next));
-  targetScale = sceneIndex === 0 ? 0.001 : 1;
-  jabiPin.visible = sceneIndex >= 2;
-  route.visible = sceneIndex === 2;
-  car.visible = sceneIndex === 2;
-  delivery.visible = sceneIndex === 3;
-  van.visible = sceneIndex === 4;
-  city.visible = sceneIndex !== 3;
-  if (sceneIndex === 2) routeProgress = params.has('demo') ? .68 : 0;
-  if (sceneIndex < 2) routeProgress = 0;
-  const bs = BOX_SIZES[sceneIndex];
-  trackBox.visible = !!bs;
-  if (bs) buildTrackBox(...bs);
-  const [step, title, text] = copy[sceneIndex];
-  stepEl.textContent = step; titleEl.textContent = title; copyEl.textContent = text;
-  hintEl.textContent = ['Pinch with one hand to hold Abuja.', 'Other hand: fist shows the car.', 'Other hand: open hides it, fist shows the bike.', 'Other hand: open hides it, fist shows MOVE XL.', 'Other hand: open hides it, fist brings the car.'][sceneIndex];
-  dots.forEach((d,i) => d.classList.toggle('on', i === sceneIndex));
+// ---------- Tracking ----------
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z||0)-(b.z||0));
+let pinchState={};
+function readPinch(id,points){
+  const palm=Math.max(dist(points[5],points[17]),.001),ratio=dist(points[4],points[8])/palm;
+  const was=pinchState[id]||false;
+  const now=was?ratio<.95:ratio<.62; // hysteresis in palm units
+  pinchState[id]=now;return{pinching:now,ratio};
 }
-setScene(sceneIndex);
-
-function nextScene() { setScene(sceneIndex >= 4 ? 0 : sceneIndex + 1); }
-document.querySelector('#next').addEventListener('click', nextScene);
-document.querySelector('#reset').addEventListener('click', () => setScene(0));
-addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); nextScene(); } if (e.key.toLowerCase() === 'r') setScene(0); });
-
-function resize() {
-  renderer.setSize(innerWidth, innerHeight, false);
-  dotsCanvas.width = innerWidth; dotsCanvas.height = innerHeight;
-  camera.aspect = innerWidth / innerHeight;
-  camera.position.z = camera.aspect < .75 ? 12.6 : 7.4;
-  camera.updateProjectionMatrix();
-}
-addEventListener('resize', resize); resize();
-
-const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y, (a.z||0)-(b.z||0));
-function readGesture(points) {
-  const scale = Math.max(dist(points[0], points[9]), .001);
-  const pinch = dist(points[4], points[8]) / scale;
-  const tips = [8,12,16,20], pips = [6,10,14,18];
-  const extended = tips.filter((tip,i) => dist(points[tip], points[0]) > dist(points[pips[i]], points[0]) * 1.12).length;
-  if (pinch < .34 || (pinch < .52 && extended >= 2)) return 'pinch';
-  if (extended <= 1 && pinch >= .52) return 'fist';
-  if (extended >= 4 && pinch > .75) return 'palm';
-  return '';
-}
-function actOnGesture(gesture, now) {
-  if (!gesture || now < cooldownUntil) { if (!gesture) lastGesture = ''; return; }
-  if (gesture !== lastGesture) { lastGesture = gesture; gestureSince = now; return; }
-  const hold = gesture === 'palm' ? 320 : gesture === 'pinch' ? 130 : 190;
-  if (now - gestureSince < hold) return;
-  let acted = false;
-  if (gesture === 'pinch' && sceneIndex === 0) { setScene(1); acted = true; }
-  else if (gesture === 'fist' && sceneIndex >= 1) { setScene(sceneIndex >= 4 ? 2 : sceneIndex + 1); acted = true; }
-  else if (gesture === 'palm' && sceneIndex >= 2) { setScene(1); acted = true; }
-  if (acted) { cooldownUntil = now + 700; gestureSince = now + 100000; setStatus(gesture + ' seen'); }
-}
-
-let landmarker = null;
-let cameraOn = false, camIndex = 0, camDevices = [], anchorHand = 0, anchorId = '', anchorCandidate = '', anchorCandidateSince = 0;
-async function startCamera() {
-  const btn = document.querySelector('#start');
-  btn.disabled = true; btn.textContent = 'Starting';
-  setStatus('Loading tracking');
-  try {
-    const videoOpts = { width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30 } };
-    if (camDevices.length && camDevices[camIndex] && camDevices[camIndex].deviceId) videoOpts.deviceId = { exact: camDevices[camIndex].deviceId };
-    else videoOpts.facingMode = 'user';
-    const stream = await navigator.mediaDevices.getUserMedia({ video: videoOpts, audio: false });
-    video.srcObject = stream;
-    await video.play();
-    const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-    const options = delegate => ({ baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .55, minHandPresenceConfidence: .55, minTrackingConfidence: .55 });
-    try { landmarker = await HandLandmarker.createFromOptions(vision, options('GPU')); }
-    catch { landmarker = await HandLandmarker.createFromOptions(vision, options('CPU')); }
-    cameraOn = true;
-    try { camDevices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) {}
-    btn.textContent = 'Camera on'; btn.classList.add('on');
-    setStatus('Show your hand');
-  } catch (error) {
-    console.error(error);
-    btn.disabled = false; btn.textContent = 'Start'; btn.classList.remove('on');
-    setStatus('Camera blocked');
-    hintEl.textContent = 'Camera needs HTTPS or localhost. Buttons still work.';
-  }
-}
-document.querySelector('#start').addEventListener('click', startCamera);
-addEventListener('pointerdown', e => { if (!cameraOn && e.target.id !== 'cam') startCamera(); });
-document.querySelector('#cam').addEventListener('click', async () => {
-  try { camDevices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) {}
-  if (camDevices.length < 2) return;
-  camIndex = (camIndex + 1) % camDevices.length;
-  if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
-  cameraOn = false; startCamera();
-});
-if (!params.has('demo')) startCamera();
-if (params.has('demo')) { setStatus('Demo mode'); hintEl.textContent = 'Demo mode. Buttons still work.'; }
-
-const HAND_LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-function drawDots(points, gesture, colour = '#22e58a', clear = true) {
-  const w = dotsCanvas.width, h = dotsCanvas.height;
-  if (clear) dotsCtx.clearRect(0, 0, w, h);
-  if (!points || !video.videoWidth) return;
-  // Match the video cover crop, mirrored like the video element.
-  const scale = Math.max(w / video.videoWidth, h / video.videoHeight);
-  const dw = video.videoWidth * scale, dh = video.videoHeight * scale;
-  const ox = (w - dw) / 2, oy = (h - dh) / 2;
-  const px = pt => w - (ox + pt.x * dw);
-  const py = pt => oy + pt.y * dh;
-  dotsCtx.strokeStyle = colour + '8c';
-  dotsCtx.lineWidth = 2;
-  dotsCtx.beginPath();
-  for (const [a,b] of HAND_LINKS) { dotsCtx.moveTo(px(points[a]), py(points[a])); dotsCtx.lineTo(px(points[b]), py(points[b])); }
-  dotsCtx.stroke();
-  points.forEach((pt,i) => {
-    const tip = [4,8,12,16,20].includes(i);
-    dotsCtx.beginPath();
-    dotsCtx.arc(px(pt), py(pt), tip ? 5 : 3.5, 0, Math.PI * 2);
-    dotsCtx.fillStyle = tip ? colour : 'rgba(255,255,255,.92)';
-    dotsCtx.fill();
-    dotsCtx.strokeStyle = 'rgba(4,21,11,.65)'; dotsCtx.lineWidth = 1; dotsCtx.stroke();
+let landmarker=null,cameraOn=false,camIndex=0,camDevices=[],lastVideoTime=-1,handSeenAt=0;
+const targetPos=new THREE.Vector3(0,.15,0),targetQuat=new THREE.Quaternion();
+function track(now){
+  if(!cameraOn||!landmarker||video.readyState<2||video.currentTime===lastVideoTime)return;
+  lastVideoTime=video.currentTime;
+  const result=landmarker.detectForVideo(video,now);
+  const hands=result.landmarks||[],world=result.worldLandmarks||[];
+  mctx.clearRect(0,0,meshCanvas.width,meshCanvas.height);
+  if(!hands.length){if(created&&!frozen)setStatus('SHOW YOUR HAND');return}
+  handSeenAt=now;
+  const ids=hands.map((h,i)=>(result.handedness?.[i]?.[0]?.categoryName)||('hand'+i));
+  hands.forEach((raw,i)=>{
+    const pts=smoothHand(ids[i],raw,now),{pinching,ratio}=readPinch(ids[i],pts);
+    drawHandMesh(pts,pinching);
+    const isRight=ids[i]==='Right';
+    if(!created&&pinching)command('cube');
+    if(created&&following&&!frozen&&(isRight||hands.length===1)){
+      const ax=(pts[4].x+pts[8].x)/2,ay=(pts[4].y+pts[8].y)/2;
+      targetPos.set((.5-ax)*5.6,(.55-ay)*4+.55,0);
+      // orientation from world landmarks basis: wrist, index knuckle, pinky knuckle
+      const w=world[i]||pts;
+      const v=(a,b)=>new THREE.Vector3(a.x-b.x,-(a.y-b.y),-(a.z-b.z));
+      const xAxis=v(w[5],w[17]).normalize(),yAxis=v(w[9],w[0]).normalize();
+      const zAxis=new THREE.Vector3().crossVectors(xAxis,yAxis).normalize();
+      const y2=new THREE.Vector3().crossVectors(zAxis,xAxis).normalize();
+      const m=new THREE.Matrix4().makeBasis(xAxis,y2,zAxis);
+      targetQuat.setFromRotationMatrix(m);
+    }
+    if(created&&!isRight&&pinching){ // left pinch adjusts fillet live
+      filletTarget=THREE.MathUtils.clamp((ratio-.15)/.8,0,1)*.9;
+      setStatus('FILLET '+Math.round(filletTarget*100)+'%');
+    }
   });
-  if (gesture === 'pinch') {
-    const mx = (px(points[4]) + px(points[8])) / 2, my = (py(points[4]) + py(points[8])) / 2;
-    dotsCtx.beginPath(); dotsCtx.arc(mx, my, 16, 0, Math.PI * 2);
-    dotsCtx.strokeStyle = '#ffb43a'; dotsCtx.lineWidth = 3; dotsCtx.stroke();
-  }
 }
-let lastVideoTime = -1;
-let lastDetectAt = 0;
-function track(now) {
-  if (!cameraOn || !landmarker || video.readyState < 2 || video.currentTime === lastVideoTime) return;
-  if (now - lastDetectAt < 16) return;
-  lastDetectAt = now;
-  lastVideoTime = video.currentTime;
-  const result = landmarker.detectForVideo(video, now);
-  const hands = result.landmarks || [];
-  if (!hands.length) { setStatus('Show your hand'); lastGesture = ''; drawDots(null); return; }
-  handSeenAt = now;
-  const gestures = hands.map(readGesture);
-  // Anchor hand: the pinching hand holds the city. Other hand controls characters.
-  // Lock onto one holding hand by handedness so two hands never fight.
-  // The anchor only changes if the locked hand is gone or stops pinching
-  // while the other hand pinches steadily for 450ms.
-  const ids = hands.map((h, i) => (result.handedness && result.handedness[i] && result.handedness[i][0] && result.handedness[i][0].categoryName) || ('hand' + i));
-  let anchor = ids.indexOf(anchorId);
-  if (anchor < 0) {
-    anchor = gestures.indexOf('pinch');
-    if (anchor < 0) anchor = 0;
-    anchorId = ids[anchor]; anchorCandidate = '';
-  } else if (gestures[anchor] !== 'pinch') {
-    const other = gestures.findIndex((g, i) => g === 'pinch' && i !== anchor);
-    if (other >= 0) {
-      if (anchorCandidate !== ids[other]) { anchorCandidate = ids[other]; anchorCandidateSince = now; }
-      else if (now - anchorCandidateSince > 450) { anchor = other; anchorId = ids[other]; anchorCandidate = ''; }
-    } else anchorCandidate = '';
-  } else anchorCandidate = '';
-  anchorHand = anchor;
-  const control = hands.length > 1 ? 1 - anchor : -1;
-  const points = hands[anchor];
-  const anchorGesture = gestures[anchor];
-  let ax, ay;
-  // Always anchor on the pinch point of the holding hand, even if the
-  // pinch reading flickers while moving, so the scene stays glued to it.
-  ax = (points[4].x + points[8].x) / 2; ay = (points[4].y + points[8].y) / 2;
-  const rawX = (0.5 - ax) * 5.4, rawY = (0.55 - ay) * 3.9 + .85;
-  const jump = Math.hypot(rawX - handTarget.x, rawY - handTarget.y);
-  const blend = jump > 1.6 ? .25 : .65;
-  handTarget.set(handTarget.x + (rawX - handTarget.x) * blend, handTarget.y + (rawY - handTarget.y) * blend, 0);
-  const size = dist(points[0], points[9]);
-  handScale = THREE.MathUtils.clamp(size / .16, .72, 1.35);
-  handTilt = THREE.MathUtils.clamp(Math.atan2(points[9].x - points[0].x, points[0].y - points[9].y), -.6, .6);
-  drawDots(points, anchorGesture, '#22e58a', true);
-  if (control >= 0) drawDots(hands[control], gestures[control], '#ffb43a', false);
-  if (anchorGesture === 'pinch' && sceneIndex === 0) actOnGesture('pinch', now);
-  else if (control >= 0) {
-    const g = gestures[control];
-    setStatus(g ? 'Other hand: ' + g : 'Pinch held. Other hand ready');
-    actOnGesture(g, now);
-  } else {
-    setStatus(anchorGesture ? anchorGesture + ' held' : 'Hand tracked');
-    actOnGesture(anchorGesture, now);
-  }
+async function startCamera(){
+  const btn=document.querySelector('#start');btn.disabled=true;btn.textContent='Starting';
+  try{
+    const opts={width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}};
+    if(camDevices[camIndex]?.deviceId)opts.deviceId={exact:camDevices[camIndex].deviceId};else opts.facingMode='user';
+    video.srcObject=await navigator.mediaDevices.getUserMedia({video:opts,audio:false});
+    await video.play();
+    if(!landmarker){
+      const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+      const options=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},
+        runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5});
+      try{landmarker=await HandLandmarker.createFromOptions(vision,options('GPU'))}
+      catch{landmarker=await HandLandmarker.createFromOptions(vision,options('CPU'))}
+    }
+    cameraOn=true;btn.textContent='Camera on';
+    try{camDevices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput')}catch(e){}
+    setStatus(created?'POSITION + RIGHT PINCH':'PINCH TO CREATE CUBE');
+    const loop=now=>{track(now);if('requestVideoFrameCallback' in video)video.requestVideoFrameCallback(loop);else requestAnimationFrame(loop)};
+    if('requestVideoFrameCallback' in video)video.requestVideoFrameCallback(loop);else requestAnimationFrame(loop);
+  }catch(e){console.error(e);btn.disabled=false;btn.textContent='Start';setStatus('CAMERA BLOCKED - NEEDS HTTPS OR LOCALHOST')}
 }
-
-const clock = new THREE.Clock();
-const idlePos = new THREE.Vector3();
-let lastNow = 0;
-function animate(now) {
-  requestAnimationFrame(animate);
-  const dt = Math.min(.05, lastNow ? (now - lastNow) / 1000 : .016);
-  lastNow = now;
-  const t = clock.getElapsedTime();
-  track(now);
-  const idle = now - handSeenAt > 1600;
-  idlePos.set(0, .22 + Math.sin(t * 1.4) * .05, 0);
-  const desired = idle ? idlePos : handTarget;
-  // Frame rate independent smoothing: fast enough to feel attached to the hand.
-  const follow = 1 - Math.exp(-dt * 24);
-  world.position.lerp(desired, follow);
-  const goalScale = targetScale * (idle ? 1 : handScale);
-  const s = THREE.MathUtils.lerp(world.scale.x, goalScale, 1 - Math.exp(-dt * 10));
-  world.scale.setScalar(Math.max(.001, s));
-  world.rotation.y = THREE.MathUtils.lerp(world.rotation.y, idle ? Math.sin(t * .45) * .12 : handTarget.x * .08, follow);
-  world.rotation.z = THREE.MathUtils.lerp(world.rotation.z, idle ? 0 : -handTilt * .35, follow);
-  world.rotation.x = -.08;
-  if (sceneIndex === 2) {
-    routeProgress = Math.min(1, routeProgress + dt * .55);
-    routeGeo.setDrawRange(0, Math.floor(routeIndexCount * routeProgress));
-    const p = curve.getPoint(Math.max(.001, routeProgress));
-    const ahead = curve.getPoint(Math.min(1, routeProgress + .02));
-    car.position.copy(p); car.position.y += .02;
-    car.rotation.set(0, -Math.atan2(ahead.z - p.z, ahead.x - p.x), 0);
+document.querySelector('#start').addEventListener('click',startCamera);
+document.querySelector('#cam').addEventListener('click',async()=>{
+  try{camDevices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput')}catch(e){}
+  if(camDevices.length<2)return;camIndex=(camIndex+1)%camDevices.length;
+  video.srcObject?.getTracks().forEach(t=>t.stop());cameraOn=false;startCamera();
+});
+function resize(){renderer.setSize(innerWidth,innerHeight,false);meshCanvas.width=innerWidth;meshCanvas.height=innerHeight;
+  camera.aspect=innerWidth/innerHeight;camera.position.z=camera.aspect<.75?10.5:7.2;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+if(params.has('demo')){fillet=filletTarget=.51;rebuild();setStatus('FILLET 51%')}
+else startCamera();
+let last=0;
+function animate(now){requestAnimationFrame(animate);const dt=Math.min(.05,last?(now-last)/1000:.016);last=now;
+  if(Math.abs(fillet-filletTarget)>.002||Math.abs(pull-pullTarget)>.002){
+    fillet+=(filletTarget-fillet)*Math.min(1,dt*7);pull+=(pullTarget-pull)*Math.min(1,dt*7);rebuild()}
+  if(created&&following&&!frozen&&now-handSeenAt<1600){
+    group.position.lerp(targetPos,1-Math.exp(-dt*18));
+    group.quaternion.slerp(targetQuat,1-Math.exp(-dt*12));
   }
-  if (sceneIndex === 4) van.position.y = .02 + Math.sin(t * 2.2) * .02;
-  if (sceneIndex === 3) {
-    bike.position.y = .05 + Math.sin(t * 3) * .025;
-    parcel.rotation.y = .35 + Math.sin(t * 1.6) * .08;
-  }
-  boxMat.opacity = .75 + Math.sin(t * 4) * .25;
-  renderer.render(scene, camera);
+  if(spin)group.rotation.y+=dt*1.4;
+  renderer.render(scene,camera);
 }
 requestAnimationFrame(animate);
-</script>
-</body>
-</html>
+</script></body></html>
