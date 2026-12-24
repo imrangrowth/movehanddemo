@@ -163,10 +163,14 @@ function readPinch(id,points){
 let handStreak={},twoBase=null,twoScale=1,twoAngle=0;
 let landmarker=null,cameraOn=false,camIndex=0,camDevices=[],lastVideoTime=-1,handSeenAt=0;
 const targetPos=new THREE.Vector3(0,.15,0),targetQuat=new THREE.Quaternion();
+const PERF={infer:[],frame:[],render:[],last:0,report:0};
+function p95(a){if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y);return b[Math.floor(b.length*.95)]}
 function track(now){
+  if(PERF.last)PERF.frame.push(now-PERF.last);PERF.last=now;
+  if(now-PERF.report>5000){PERF.report=now;console.log('PERF fps',Math.round(1000/(PERF.frame.reduce((a,b)=>a+b,0)/Math.max(1,PERF.frame.length))),'p95inferMs',p95(PERF.infer).toFixed(1),'p95frameMs',p95(PERF.frame).toFixed(1),'renderMs',(PERF.render.reduce((a,b)=>a+b,0)/Math.max(1,PERF.render.length)).toFixed(1));PERF.infer=[];PERF.frame=[];PERF.render=[]}
   if(!cameraOn||!landmarker||video.readyState<2||video.currentTime===lastVideoTime)return;
   lastVideoTime=video.currentTime;
-  const result=landmarker.detectForVideo(video,now);
+  const _t0=performance.now();const result=landmarker.detectForVideo(video,now);PERF.infer.push(performance.now()-_t0);
   let hands=result.landmarks||[],world=result.worldLandmarks||[];
   mctx.clearRect(0,0,meshCanvas.width,meshCanvas.height);
   if(!hands.length){mctx.clearRect(0,0,meshCanvas.width,meshCanvas.height);if(created&&!frozen)setStatus('NO HAND SEEN - SHOW FULL HAND');return}
@@ -250,7 +254,7 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min(.05,last?
     group.quaternion.slerp(targetQuat,1-Math.exp(-dt*12));
   }
   
-  mat.uniforms.uTime.value=now/1000;renderer.render(scene,camera);
+  mat.uniforms.uTime.value=now/1000;const _r0=performance.now();renderer.render(scene,camera);PERF.render.push(performance.now()-_r0);
 }
 requestAnimationFrame(animate);
 </script></body></html>
