@@ -17,7 +17,7 @@ button:active,button.on{background:rgba(0,180,200,.85);color:#00181c}
 #slicer p{margin:8px 0 0;font-size:11px;line-height:1.5;color:#a8eef4}
 </style></head><body>
 <video id="video" playsinline muted></video><canvas id="gl"></canvas><canvas id="mesh"></canvas>
-<div id="hud"><div id="title">NEW RHINO BOX</div><div id="status">START CAMERA</div></div>
+<div id="hud"><div id="title">NEW RHINO BOX</div><div id="status">START CAMERA</div><div id="measure" style="margin-top:4px;font-size:11px;letter-spacing:.12em;color:#8fe9f2"></div></div>
 <div id="slicer"><h3>READY TO PRINT</h3><canvas id="sliceCanvas" width="300" height="170"></canvas><p id="sliceText">Supports on. It needs a little support, which prints fine.</p></div>
 <div id="bar">
 <button id="start">Start</button><button data-cmd="cube">Create cube</button><button data-cmd="follow">Follow hand</button>
@@ -120,7 +120,8 @@ function drawHandMesh(points,pinching){
   mctx.lineJoin='round';
   const tri=(a,b,c,fill)=>{mctx.beginPath();mctx.moveTo(...P[a]);mctx.lineTo(...P[b]);mctx.lineTo(...P[c]);mctx.closePath();
     if(fill){mctx.fillStyle=fill;mctx.fill()}mctx.strokeStyle='rgba(80,240,255,.85)';mctx.lineWidth=1.1;mctx.stroke()};
-  for(const t of PALM_TRIS)tri(t[0],t[1],t[2],'rgba(0,200,230,.10)');
+  const hull=[0,1,2,5,9,13,17,18];mctx.beginPath();hull.forEach((idx,i)=>i?mctx.lineTo(...P[idx]):mctx.moveTo(...P[idx]));mctx.closePath();mctx.fillStyle='rgba(0,200,230,.13)';mctx.fill();mctx.strokeStyle='rgba(80,240,255,.9)';mctx.lineWidth=1.4;mctx.stroke();
+  for(const t of PALM_TRIS)tri(t[0],t[1],t[2],'rgba(0,200,230,.07)');
   // finger ribbons: quad strips with width tapering to tip, triangulated
   for(const f of FINGERS){
     const chain=[f[0]- (f[0]===1?1:4),...f]; // knuckle base into palm (thumb base=wrist)
@@ -128,7 +129,7 @@ function drawHandMesh(points,pinching){
     for(let i=0;i<chain.length;i++){
       const idx=chain[i],prev=P[chain[Math.max(0,i-1)]],next=P[chain[Math.min(chain.length-1,i+1)]];
       let dx=next[0]-prev[0],dy=next[1]-prev[1];const len=Math.hypot(dx,dy)||1;dx/=len;dy/=len;
-      const w=(i===chain.length-1?3.2:8.5-i*1.1)*(meshCanvas.width/1100+.55);
+      const palmPx=Math.hypot(P[5][0]-P[17][0],P[5][1]-P[17][1]);const w=palmPx*(i===chain.length-1?.055:.105-i*.013);
       left.push([P[idx][0]-dy*w,P[idx][1]+dx*w]);right.push([P[idx][0]+dy*w,P[idx][1]-dx*w]);
     }
     for(let i=0;i<chain.length-1;i++){
@@ -138,7 +139,7 @@ function drawHandMesh(points,pinching){
     }
   }
   for(let i=0;i<21;i++){mctx.beginPath();mctx.arc(P[i][0],P[i][1],[4,8,12,16,20].includes(i)?3.4:2.2,0,7);
-    mctx.fillStyle='#c8fbff';mctx.fill()}
+    mctx.fillStyle='#c8fbff';mctx.fill();mctx.beginPath();mctx.arc(P[i][0],P[i][1],[4,8,12,16,20].includes(i)?5:7,0,7);mctx.strokeStyle='rgba(103,246,255,.55)';mctx.lineWidth=1;mctx.stroke()}
   if(pinching){const mx=(P[4][0]+P[8][0])/2,my=(P[4][1]+P[8][1])/2;
     mctx.beginPath();mctx.arc(mx,my,15,0,7);mctx.strokeStyle='#ffe27a';mctx.lineWidth=2.5;mctx.stroke()}
 }
@@ -164,6 +165,7 @@ function track(now){
   const ids=hands.map((h,i)=>(result.handedness?.[i]?.[0]?.categoryName)||('hand'+i));
   hands.forEach((raw,i)=>{
     const pts=smoothHand(ids[i],raw,now),{pinching,ratio}=readPinch(ids[i],pts);
+    const palmW=dist(raw[5],raw[17]),pinchD=dist(raw[4],raw[8]);document.querySelector('#measure').textContent='PALM '+Math.round(palmW*180)+'MM  PINCH '+Math.round(pinchD*180)+'MM  FINGERS '+[8,12,16,20].map(t=>Math.round(dist(raw[0],raw[t])*180)).join('/');
     drawHandMesh(raw.map((r,j)=>({x:r.x*.72+pts[j].x*.28,y:r.y*.72+pts[j].y*.28,z:r.z})),pinching);
     const isRight=ids[i]==='Right';
     if(!created){setStatus(pinching?'MAKING CUBE':'HAND IDENTIFIED - PINCH TO MAKE CUBE');if(pinching&&(isRight||hands.length===1)){window.__pinchSince=window.__pinchSince||now;if(now-window.__pinchSince>220){command('cube');window.__pinchSince=0}}else if(!pinching)window.__pinchSince=0}
