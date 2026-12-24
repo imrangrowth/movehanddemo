@@ -95,7 +95,7 @@ function drawSlice(){
   x.fillStyle='#67f6ff';x.font='11px monospace';x.fillText('SUPPORTS',118,166);
 }
 // ---------- One Euro filter, per landmark ----------
-class OneEuro{constructor(min=1.4,beta=.035){this.min=min;this.beta=beta;this.x=null;this.dx=0;this.t=0}
+class OneEuro{constructor(min=2.4,beta=.09){this.min=min;this.beta=beta;this.x=null;this.dx=0;this.t=0}
   alpha(cut,dt){const tau=1/(2*Math.PI*cut);return 1/(1+tau/dt)}
   filter(v,t){if(this.x===null){this.x=v;this.t=t;return v}
     const dt=Math.max((t-this.t)/1000,.001);this.t=t;
@@ -164,16 +164,17 @@ function track(now){
   const ids=hands.map((h,i)=>(result.handedness?.[i]?.[0]?.categoryName)||('hand'+i));
   hands.forEach((raw,i)=>{
     const pts=smoothHand(ids[i],raw,now),{pinching,ratio}=readPinch(ids[i],pts);
-    drawHandMesh(pts,pinching);
+    drawHandMesh(raw.map((r,j)=>({x:r.x*.72+pts[j].x*.28,y:r.y*.72+pts[j].y*.28,z:r.z})),pinching);
     const isRight=ids[i]==='Right';
-    if(!created&&pinching)command('cube');
+    if(!created){setStatus(pinching?'MAKING CUBE':'HAND IDENTIFIED - PINCH TO MAKE CUBE');if(pinching&&(isRight||hands.length===1)){window.__pinchSince=window.__pinchSince||now;if(now-window.__pinchSince>220){command('cube');window.__pinchSince=0}}else if(!pinching)window.__pinchSince=0}
+    if(created&&(isRight||hands.length===1)){following=pinching;if(!pinching&&!spin)setStatus('PINCH TO HOLD AND MOVE');else if(pinching)setStatus('POSITION + RIGHT PINCH')}
     if(created&&following&&!frozen&&(isRight||hands.length===1)){
       const ax=(pts[4].x+pts[8].x)/2,ay=(pts[4].y+pts[8].y)/2;
-      targetPos.set((.5-ax)*5.6,(.55-ay)*4+.55,0);
+      const visH=2*Math.tan(camera.fov*Math.PI/360)*camera.position.z,visW=visH*camera.aspect;targetPos.set((.5-ax)*visW,(.5-ay)*visH,0);
       // orientation from world landmarks basis: wrist, index knuckle, pinky knuckle
       const w=world[i]||pts;
       const v=(a,b)=>new THREE.Vector3(a.x-b.x,-(a.y-b.y),-(a.z-b.z));
-      const xAxis=v(w[5],w[17]).normalize(),yAxis=v(w[9],w[0]).normalize();
+      const xAxis=v(w[17],w[5]).normalize(),yAxis=v(w[9],w[0]).normalize();
       const zAxis=new THREE.Vector3().crossVectors(xAxis,yAxis).normalize();
       const y2=new THREE.Vector3().crossVectors(zAxis,xAxis).normalize();
       const m=new THREE.Matrix4().makeBasis(xAxis,y2,zAxis);
@@ -199,7 +200,7 @@ async function startCamera(){
       try{landmarker=await HandLandmarker.createFromOptions(vision,options('GPU'))}
       catch{landmarker=await HandLandmarker.createFromOptions(vision,options('CPU'))}
     }
-    cameraOn=true;btn.textContent='Camera on';setStatus('SHOW YOUR HAND - PINCH TO CREATE');command('cube');
+    cameraOn=true;btn.textContent='Camera on';setStatus('SHOW YOUR HAND');
     
     const loop=now=>{track(now);requestAnimationFrame(loop)};requestAnimationFrame(loop);
   }catch(e){console.error(e);btn.disabled=false;btn.textContent='Start';setStatus('CAMERA BLOCKED - NEEDS HTTPS OR LOCALHOST')}
