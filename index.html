@@ -167,14 +167,11 @@ function track(now){
   if(!cameraOn||!landmarker||video.readyState<2||video.currentTime===lastVideoTime)return;
   lastVideoTime=video.currentTime;
   const result=landmarker.detectForVideo(video,now);
-  const hands=result.landmarks||[],world=result.worldLandmarks||[];
+  let hands=result.landmarks||[],world=result.worldLandmarks||[];
   mctx.clearRect(0,0,meshCanvas.width,meshCanvas.height);
   if(!hands.length){mctx.clearRect(0,0,meshCanvas.width,meshCanvas.height);if(created&&!frozen)setStatus('NO HAND SEEN - SHOW FULL HAND');return}
   handSeenAt=now;
   const ids=hands.map((h,i)=>(result.handedness?.[i]?.[0]?.categoryName)||('hand'+i));
-  hands=hands.filter((raw,i)=>{const id=ids[i];const palm=dist(raw[5],raw[17]);
-    const sane=palm>.03&&palm<.55&&raw.every(q=>q.x>-.05&&q.x<1.05&&q.y>-.05&&q.y<1.05);
-    handStreak[id]=sane?(handStreak[id]||0)+1:0;return handStreak[id]>=2});
   if(!hands.length){mctx.clearRect(0,0,meshCanvas.width,meshCanvas.height);setStatus('SHOW YOUR HAND');return}
   hands.forEach((raw,i)=>{
     const pts=smoothHand(ids[i],raw,now),{pinching,ratio}=readPinch(ids[i],pts);
