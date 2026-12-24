@@ -154,6 +154,7 @@ function readPinch(id,points){
   const now=was?ratio<.95:ratio<.62; // hysteresis in palm units
   pinchState[id]=now;return{pinching:now,ratio};
 }
+let twoBase=null,twoScale=1,twoAngle=0;
 let landmarker=null,cameraOn=false,camIndex=0,camDevices=[],lastVideoTime=-1,handSeenAt=0;
 const targetPos=new THREE.Vector3(0,.15,0),targetQuat=new THREE.Quaternion();
 function track(now){
@@ -184,11 +185,24 @@ function track(now){
       const m=new THREE.Matrix4().makeBasis(xAxis,y2,zAxis);
       targetQuat.setFromRotationMatrix(m);
     }
-    if(created&&!isRight&&pinching){ // left pinch adjusts fillet live
+    if(created&&!isRight&&pinching&&hands.length===1){ // left pinch adjusts fillet live
       filletTarget=THREE.MathUtils.clamp((ratio-.15)/.8,0,1)*.9;
       setStatus('FILLET '+Math.round(filletTarget*100)+'%');
     }
   });
+  twoHand(now,hands,ids);
+}
+function twoHand(now,hands,ids){
+  if(hands.length<2){twoBase=null;return}
+  const pinchPt=h=>({x:(h[4].x+h[8].x)/2,y:(h[4].y+h[8].y)/2});
+  const a=pinchPt(hands[0]),b=pinchPt(hands[1]);
+  const d=Math.hypot(a.x-b.x,a.y-b.y),ang=Math.atan2(b.y-a.y,b.x-a.x);
+  if(!created){setStatus('TWO HANDS MEASURING - PINCH TO MAKE CUBE');return}
+  if(!twoBase){twoBase={d,ang,scale:twoScale,rot:group.rotation.z};return}
+  twoScale=Math.max(.35,Math.min(2.6,twoBase.scale*(d/Math.max(twoBase.d,.01))));
+  group.scale.setScalar(twoScale);
+  group.rotation.z=twoBase.rot+(ang-twoBase.ang);
+  setStatus('SCALE '+Math.round(twoScale*100)+'%  TURN '+Math.round((ang-twoBase.ang)*57.3)+' DEG');
 }
 async function startCamera(){
   const btn=document.querySelector('#start');btn.disabled=true;btn.textContent='Starting';
