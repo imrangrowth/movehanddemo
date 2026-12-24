@@ -119,8 +119,8 @@ function drawHandMesh(points,pinching){
   const P=points.map(project);
   mctx.lineJoin='round';
   const tri=(a,b,c,fill)=>{mctx.beginPath();mctx.moveTo(...P[a]);mctx.lineTo(...P[b]);mctx.lineTo(...P[c]);mctx.closePath();
-    if(fill){mctx.fillStyle=fill;mctx.fill()}mctx.strokeStyle='rgba(80,240,255,.85)';mctx.lineWidth=1.1;mctx.stroke()};
-  const hull=[0,1,2,5,9,13,17,18];mctx.beginPath();hull.forEach((idx,i)=>i?mctx.lineTo(...P[idx]):mctx.moveTo(...P[idx]));mctx.closePath();mctx.fillStyle='rgba(0,200,230,.13)';mctx.fill();mctx.strokeStyle='rgba(80,240,255,.9)';mctx.lineWidth=1.4;mctx.stroke();
+    if(fill){mctx.fillStyle=fill;mctx.fill()}};
+  const hull=[0,1,2,5,9,13,17,18];mctx.beginPath();hull.forEach((idx,i)=>i?mctx.lineTo(...P[idx]):mctx.moveTo(...P[idx]));mctx.closePath();mctx.fillStyle='rgba(0,200,230,.13)';mctx.fill();
   for(const t of PALM_TRIS)tri(t[0],t[1],t[2],'rgba(0,200,230,.07)');
   // finger ribbons: quad strips with width tapering to tip, triangulated
   for(const f of FINGERS){
@@ -135,11 +135,11 @@ function drawHandMesh(points,pinching){
     for(let i=0;i<chain.length-1;i++){
       const quad=[left[i],right[i],right[i+1],left[i+1]];
       for(const t of[[0,1,2],[0,2,3]]){mctx.beginPath();mctx.moveTo(...quad[t[0]]);mctx.lineTo(...quad[t[1]]);mctx.lineTo(...quad[t[2]]);mctx.closePath();
-        mctx.fillStyle='rgba(0,200,230,.10)';mctx.fill();mctx.strokeStyle='rgba(80,240,255,.85)';mctx.lineWidth=1.1;mctx.stroke()}
+        mctx.fillStyle='rgba(0,200,230,.12)';mctx.fill()}
     }
   }
-  for(let i=0;i<21;i++){mctx.beginPath();mctx.arc(P[i][0],P[i][1],[4,8,12,16,20].includes(i)?3.4:2.2,0,7);
-    mctx.fillStyle='#c8fbff';mctx.fill();mctx.beginPath();mctx.arc(P[i][0],P[i][1],[4,8,12,16,20].includes(i)?5:7,0,7);mctx.strokeStyle='rgba(103,246,255,.55)';mctx.lineWidth=1;mctx.stroke()}
+  for(let i=0;i<21;i++){mctx.beginPath();mctx.arc(P[i][0],P[i][1],[4,8,12,16,20].includes(i)?6:4.5,0,7);
+    mctx.fillStyle='#c8fbff';mctx.fill();mctx.beginPath();mctx.arc(P[i][0],P[i][1],[4,8,12,16,20].includes(i)?9:7.5,0,7);mctx.strokeStyle='rgba(103,246,255,.8)';mctx.lineWidth=1;mctx.stroke()}
   if(pinching){const mx=(P[4][0]+P[8][0])/2,my=(P[4][1]+P[8][1])/2;
     mctx.beginPath();mctx.arc(mx,my,15,0,7);mctx.strokeStyle='#ffe27a';mctx.lineWidth=2.5;mctx.stroke()}
 }
