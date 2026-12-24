@@ -51,7 +51,10 @@ function roundedGeometry(f,p){
     pos.setXYZ(i,v.x,v.y,v.z);}
   geo.computeVertexNormals();return geo;
 }
-const mat=new THREE.MeshPhysicalMaterial({color:0x19d8d2,roughness:.12,metalness:0,transparent:true,opacity:.34,emissive:0x0a7f86,emissiveIntensity:.55,side:THREE.DoubleSide,depthWrite:false});
+const mat=new THREE.ShaderMaterial({uniforms:{uColor:{value:new THREE.Color(0x1fe8dc)},uTime:{value:0}},
+ vertexShader:'varying vec3 vN;varying vec3 vW;void main(){vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+ fragmentShader:'uniform vec3 uColor;uniform float uTime;varying vec3 vN;varying vec3 vW;void main(){vec3 V=normalize(cameraPosition-vW);float fr=pow(1.-abs(dot(normalize(vN),V)),2.2);float scan=.92+.08*sin(vW.y*42.+uTime*2.);float a=.10+fr*.85;gl_FragColor=vec4(uColor*scan*(.55+fr*1.5),a);}',
+ transparent:true,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false});
 const cube=new THREE.Mesh(roundedGeometry(0,0),mat);group.add(cube);
 const edges=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2.12,2.12,2.12),20),
   new THREE.LineBasicMaterial({color:0x3ff2e2,transparent:true,opacity:.95}));group.add(edges);
@@ -144,7 +147,7 @@ function drawHandMesh(points,pinching){
   mctx.strokeStyle='rgba(46,230,214,.85)';mctx.lineWidth=1.6;mctx.shadowColor='#2ee6d6';mctx.shadowBlur=6;
   for(const[a,b]of LINKS){mctx.beginPath();mctx.moveTo(...P[a]);mctx.lineTo(...P[b]);mctx.stroke()}
   for(let i=0;i<21;i++){mctx.beginPath();mctx.arc(P[i][0],P[i][1],[4,8,12,16,20].includes(i)?4:3,0,7);
-    mctx.fillStyle='#5ff7e8';mctx.fill();mctx.beginPath();mctx.shadowBlur=0}
+    mctx.fillStyle=points[i].z<-.02?'#a8fff6':'#2ee6d6';mctx.fill();mctx.beginPath();mctx.shadowBlur=0}
   if(pinching){const mx=(P[4][0]+P[8][0])/2,my=(P[4][1]+P[8][1])/2;
     mctx.beginPath();mctx.arc(mx,my,15,0,7);mctx.strokeStyle='#ffe27a';mctx.lineWidth=2.5;mctx.stroke()}
 }
@@ -182,7 +185,7 @@ function track(now){
     if(created&&(isRight||hands.length===1)){following=pinching;if(!pinching&&!spin)setStatus('PINCH TO HOLD AND MOVE');else if(pinching)setStatus('POSITION + RIGHT PINCH')}
     if(created&&following&&!frozen&&(isRight||hands.length===1)){
       const ax=(pts[4].x+pts[8].x)/2,ay=(pts[4].y+pts[8].y)/2;
-      const visH=2*Math.tan(camera.fov*Math.PI/360)*camera.position.z,visW=visH*camera.aspect;targetPos.set((.5-ax)*visW,(.5-ay)*visH,0);
+      const visH=2*Math.tan(camera.fov*Math.PI/360)*camera.position.z,visW=visH*camera.aspect;targetPos.set((.5-ax)*visW,(.5-ay)*visH+1.15*twoScale,0);
       // orientation from world landmarks basis: wrist, index knuckle, pinky knuckle
       const w=world[i]||pts;
       const v=(a,b)=>new THREE.Vector3(a.x-b.x,-(a.y-b.y),-(a.z-b.z));
@@ -250,7 +253,7 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min(.05,last?
     group.quaternion.slerp(targetQuat,1-Math.exp(-dt*12));
   }
   if(spin)group.rotation.y+=dt*1.4;
-  renderer.render(scene,camera);
+  mat.uniforms.uTime.value=now/1000;renderer.render(scene,camera);
 }
 requestAnimationFrame(animate);
 </script></body></html>
