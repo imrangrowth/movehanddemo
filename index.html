@@ -18,7 +18,7 @@ button:active,button.on{background:rgba(0,180,200,.85);color:#00181c}
 </style></head><body>
 <video id="video" playsinline muted></video><canvas id="gl"></canvas><canvas id="mesh"></canvas>
 <div id="hud"><div id="title">NEW RHINO BOX</div><div id="status">START CAMERA</div><div id="measure" style="display:none"></div></div>
-<div id="slicer"><h3>READY TO PRINT</h3><canvas id="sliceCanvas" width="300" height="170"></canvas><p id="sliceText">Supports on. It needs a little support, which prints fine.</p></div>
+
 <div id="bar">
 <button id="start">Start</button><button data-cmd="cube">Create cube</button><button data-cmd="follow">Follow hand</button>
 <button data-cmd="fillet">Round corners</button><button data-cmd="freeze">Freeze</button><button data-cmd="faces">Identify faces</button>
@@ -81,11 +81,11 @@ function command(cmd){
   if(cmd==='follow'){following=true;frozen=false;setStatus('FOLLOWING HAND ROTATION + POSITION')}
   if(cmd==='fillet'){filletTarget=filletTarget>.4?0:.51;setStatus('FILLET + LEFT PINCH - ENTER ENDS IT')}
   if(cmd==='freeze'){frozen=true;following=false;setStatus('FROZEN')}
-  if(cmd==='faces'){showFaces=true;labels.visible=true;setStatus('26 FACES')}
+  if(cmd==='faces'){showFaces=true;labels.visible=false;setStatus('26 FACES')}
   if(cmd==='pull'){pullTarget=pullTarget>.4?0:.56;setStatus('FACE 6 IN 56.4 MM')}
   if(cmd==='numbers'){showFaces=false;labels.visible=false;setStatus('NUMBERS OFF')}
   if(cmd==='spin'){spin=!spin;setStatus(spin?'SPIN Y':'SPIN OFF')}
-  if(cmd==='print'){document.querySelector('#slicer').style.display='block';drawSlice();setStatus('READY TO PRINT')}
+  if(cmd==='print'){}
 }
 const SEQ=['cube','follow','fillet','freeze','faces','pull','numbers','spin','print'];let seqI=0;
 
