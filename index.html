@@ -10,7 +10,7 @@
 #title{font-size:clamp(15px,2.4vw,24px);letter-spacing:.18em;font-weight:700}
 #status{margin-top:6px;font-size:clamp(11px,1.6vw,15px);letter-spacing:.14em;color:#67f6ff}
 #bar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));z-index:6;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:min(96vw,860px)}
-button{border:1px solid rgba(103,246,255,.55);background:rgba(0,20,24,.72);color:#d9feff;border-radius:999px;padding:10px 14px;font:inherit;font-size:12px;letter-spacing:.08em;cursor:pointer;backdrop-filter:blur(8px)}
+button{padding:8px 11px!important;font-size:11px!important;border:1px solid rgba(103,246,255,.55);background:rgba(0,20,24,.72);color:#d9feff;border-radius:999px;padding:10px 14px;font:inherit;font-size:12px;letter-spacing:.08em;cursor:pointer;backdrop-filter:blur(8px)}
 button:active,button.on{background:rgba(0,180,200,.85);color:#00181c}
 #slicer{position:fixed;right:18px;top:84px;width:min(300px,42vw);z-index:5;border:1px solid rgba(103,246,255,.5);background:rgba(0,12,16,.78);padding:12px;display:none}
 #slicer h3{margin:0 0 8px;font-size:12px;letter-spacing:.16em}#slicer canvas{width:100%;height:150px;display:block}
@@ -159,7 +159,7 @@ function track(now){
   const result=landmarker.detectForVideo(video,now);
   const hands=result.landmarks||[],world=result.worldLandmarks||[];
   mctx.clearRect(0,0,meshCanvas.width,meshCanvas.height);
-  if(!hands.length){if(created&&!frozen)setStatus('SHOW YOUR HAND');return}
+  if(!hands.length){mctx.clearRect(0,0,meshCanvas.width,meshCanvas.height);if(created&&!frozen)setStatus('NO HAND SEEN - SHOW FULL HAND');return}
   handSeenAt=now;
   const ids=hands.map((h,i)=>(result.handedness?.[i]?.[0]?.categoryName)||('hand'+i));
   hands.forEach((raw,i)=>{
@@ -195,15 +195,13 @@ async function startCamera(){
     if(!landmarker){
       const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
       const options=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},
-        runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5});
+        runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.4,minHandPresenceConfidence:.4,minTrackingConfidence:.4});
       try{landmarker=await HandLandmarker.createFromOptions(vision,options('GPU'))}
       catch{landmarker=await HandLandmarker.createFromOptions(vision,options('CPU'))}
     }
-    cameraOn=true;btn.textContent='Camera on';
-    try{camDevices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput')}catch(e){}
-    setStatus(created?'POSITION + RIGHT PINCH':'PINCH TO CREATE CUBE');
-    const loop=now=>{track(now);if('requestVideoFrameCallback' in video)video.requestVideoFrameCallback(loop);else requestAnimationFrame(loop)};
-    if('requestVideoFrameCallback' in video)video.requestVideoFrameCallback(loop);else requestAnimationFrame(loop);
+    cameraOn=true;btn.textContent='Camera on';setStatus('SHOW YOUR HAND - PINCH TO CREATE');command('cube');
+    
+    const loop=now=>{track(now);requestAnimationFrame(loop)};requestAnimationFrame(loop);
   }catch(e){console.error(e);btn.disabled=false;btn.textContent='Start';setStatus('CAMERA BLOCKED - NEEDS HTTPS OR LOCALHOST')}
 }
 document.querySelector('#start').addEventListener('click',startCamera);
