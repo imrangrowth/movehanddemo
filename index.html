@@ -88,7 +88,7 @@ function command(cmd){
   if(cmd==='print'){document.querySelector('#slicer').style.display='block';drawSlice();setStatus('READY TO PRINT')}
 }
 const SEQ=['cube','follow','fillet','freeze','faces','pull','numbers','spin','print'];let seqI=0;
-addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;command(SEQ[seqI++%SEQ.length])});
+
 document.querySelectorAll('[data-cmd]').forEach(b=>b.addEventListener('click',()=>command(b.dataset.cmd)));
 addEventListener('keydown',e=>{if(e.key==='Enter')setStatus(filletTarget?'FILLET '+Math.round(filletTarget*100)+'%':'READY')});
 function drawSlice(){
@@ -173,8 +173,8 @@ function track(now){
   handSeenAt=now;
   const ids=hands.map((h,i)=>(result.handedness?.[i]?.[0]?.categoryName)||('hand'+i));
   hands=hands.filter((raw,i)=>{const id=ids[i];const palm=dist(raw[5],raw[17]);
-    const sane=palm>.04&&palm<.45&&raw.every(q=>q.x>-.05&&q.x<1.05&&q.y>-.05&&q.y<1.05);
-    handStreak[id]=sane?(handStreak[id]||0)+1:0;return handStreak[id]>=4});
+    const sane=palm>.03&&palm<.55&&raw.every(q=>q.x>-.05&&q.x<1.05&&q.y>-.05&&q.y<1.05);
+    handStreak[id]=sane?(handStreak[id]||0)+1:0;return handStreak[id]>=2});
   if(!hands.length){mctx.clearRect(0,0,meshCanvas.width,meshCanvas.height);setStatus('SHOW YOUR HAND');return}
   hands.forEach((raw,i)=>{
     const pts=smoothHand(ids[i],raw,now),{pinching,ratio}=readPinch(ids[i],pts);
@@ -224,7 +224,7 @@ async function startCamera(){
     if(!landmarker){
       const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
       const options=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},
-        runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.65,minHandPresenceConfidence:.65,minTrackingConfidence:.6});
+        runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5});
       try{landmarker=await HandLandmarker.createFromOptions(vision,options('GPU'))}
       catch{landmarker=await HandLandmarker.createFromOptions(vision,options('CPU'))}
     }
@@ -252,7 +252,7 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min(.05,last?
     group.position.lerp(targetPos,1-Math.exp(-dt*18));
     group.quaternion.slerp(targetQuat,1-Math.exp(-dt*12));
   }
-  if(spin)group.rotation.y+=dt*1.4;
+  
   mat.uniforms.uTime.value=now/1000;renderer.render(scene,camera);
 }
 requestAnimationFrame(animate);
