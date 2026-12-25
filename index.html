@@ -115,11 +115,14 @@ function smoothHand(id,points,now){
 // ---------- Triangulated cyan hand mesh ----------
 const FINGERS=[[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]];
 const PALM_TRIS=[[0,1,5],[0,5,9],[0,9,13],[0,13,17],[5,6,9],[9,10,13],[13,14,17],[1,2,5],[17,18,0]];
-function project(p){
+function mapCameraPoint(p){
   const vw=video.videoWidth||1280,vh=video.videoHeight||720,W=meshCanvas.width,H=meshCanvas.height;
-  const scale=Math.max(W/vw,H/vh),dw=vw*scale,dh=vh*scale,ox=(W-dw)/2,oy=(H-dh)/2;
-  return [W-(ox+p.x*dw),oy+p.y*dh]; // mirrored to match video
+  const scale=Math.max(W/vw,H/vh),drawW=vw*scale,drawH=vh*scale,offsetX=(W-drawW)/2,offsetY=(H-drawH)/2;
+  const screenX=W-(offsetX+p.x*drawW),screenY=offsetY+p.y*drawH;
+  const visibleHeight=2*camera.position.z*Math.tan(camera.fov*Math.PI/360),visibleWidth=visibleHeight*camera.aspect;
+  return{screenX,screenY,worldX:(screenX/W-.5)*visibleWidth,worldY:(.5-screenY/H)*visibleHeight};
 }
+function project(p){const q=mapCameraPoint(p);return[q.screenX,q.screenY]}
 function drawHandMesh(points,pinching){
   const P=points.map(project);
   mctx.lineJoin='round';
@@ -186,7 +189,7 @@ function track(now){
     if(created&&(isRight||hands.length===1)){following=pinching;if(!pinching&&!spin)setStatus('PINCH TO HOLD AND MOVE');else if(pinching)setStatus('POSITION + RIGHT PINCH')}
     if(created&&following&&!frozen&&(isRight||hands.length===1)){
       const ax=(pts[4].x+pts[8].x)/2,ay=(pts[4].y+pts[8].y)/2;
-      const visH=2*Math.tan(camera.fov*Math.PI/360)*camera.position.z,visW=visH*camera.aspect;targetPos.set((.5-ax)*visW,(.5-ay)*visH+1.15*twoScale,0);
+      const anchor=mapCameraPoint({x:ax,y:ay});targetPos.set(anchor.worldX,anchor.worldY+1.15*twoScale,0);
       // orientation from world landmarks basis: wrist, index knuckle, pinky knuckle
       const w=world[i]||pts;
       const v=(a,b)=>new THREE.Vector3(a.x-b.x,-(a.y-b.y),-(a.z-b.z));
@@ -206,8 +209,8 @@ function track(now){
 function twoHand(now,hands,ids){
   if(hands.length<2){twoBase=null;return}
   const pinchPt=h=>({x:(h[4].x+h[8].x)/2,y:(h[4].y+h[8].y)/2});
-  const a=pinchPt(hands[0]),b=pinchPt(hands[1]);
-  const d=Math.hypot(a.x-b.x,a.y-b.y),ang=Math.atan2(b.y-a.y,b.x-a.x);
+  const a=mapCameraPoint(pinchPt(hands[0])),b=mapCameraPoint(pinchPt(hands[1]));
+  const d=Math.hypot(a.screenX-b.screenX,a.screenY-b.screenY),ang=Math.atan2(b.screenY-a.screenY,b.screenX-a.screenX);
   if(!created){setStatus('TWO HANDS MEASURING - PINCH TO MAKE CUBE');return}
   if(!twoBase){twoBase={d,ang,scale:twoScale,rot:group.rotation.z};return}
   twoScale=Math.max(.35,Math.min(2.6,twoBase.scale*(d/Math.max(twoBase.d,.01))));
@@ -240,7 +243,7 @@ document.querySelector('#cam').addEventListener('click',async()=>{
   if(camDevices.length<2)return;camIndex=(camIndex+1)%camDevices.length;
   video.srcObject?.getTracks().forEach(t=>t.stop());cameraOn=false;startCamera();
 });
-function resize(){renderer.setSize(innerWidth,innerHeight,false);meshCanvas.width=innerWidth;meshCanvas.height=innerHeight;
+function resize(){twoBase=null;renderer.setSize(innerWidth,innerHeight,false);meshCanvas.width=innerWidth;meshCanvas.height=innerHeight;
   camera.aspect=innerWidth/innerHeight;camera.position.z=camera.aspect<.75?10.5:7.2;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 if(params.has('demo')){fillet=filletTarget=.51;rebuild();setStatus('FILLET 51%')}
